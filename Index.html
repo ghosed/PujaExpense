@@ -1,0 +1,2679 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Houston Durgabari Puja Purchase Tracker</title>
+  
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Space Grotesk and Inter Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f8fafc;
+    }
+    .font-display {
+      font-family: 'Space Grotesk', sans-serif;
+    }
+    .font-mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    /* Hide scrollbar for Chrome, Safari and Opera */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    /* Hide scrollbar for IE, Edge and Firefox */
+    .no-scrollbar {
+      -ms-overflow-style: none;  /* IE and Edge */
+      scrollbar-width: none;  /* Firefox */
+    }
+  </style>
+
+  <!-- React Development CDN -->
+  <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+  
+  <!-- Babel compiler to compile JSX in browser -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body class="bg-slate-50 min-h-screen text-slate-800">
+
+  <div id="root">
+    <!-- Clean Loading Indicator before React Hydrates -->
+    <div class="flex flex-col items-center justify-center min-h-screen">
+      <div class="w-10 h-10 border-4 border-amber-500 border-t-transparent rounded-full animate-spin"></div>
+      <p class="mt-4 text-xs font-semibold text-slate-500 tracking-wider uppercase animate-pulse">
+        Initializing Puja Ledger Interface...
+      </p>
+    </div>
+  </div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useMemo, useRef } = React;
+
+    function App() {
+      // Main state holders
+      const [currentTab, setCurrentTab] = useState('input'); // 'input' or 'dashboard'
+      const [isLoading, setIsLoading] = useState(true);
+      const [isSubmitting, setIsSubmitting] = useState(false);
+      
+      const [items, setItems] = useState([]);
+      const [lookups, setLookups] = useState({ categories: [], statuses: [], payStatuses: [], purchasers: [], pujas: [], payTos: [], payModes: [], catSubcats: {} });
+      const [rbacList, setRbacList] = useState([]);
+      const [budgets, setBudgets] = useState([]);
+      
+      const [activeEmail, setActiveEmail] = useState('');
+      const [userContext, setUserContext] = useState({ email: '', role: 'General', isObserver: false, isExecutive: false });
+
+      // Form States
+      const [reqName, setReqName] = useState('');
+      const [reqEmail, setReqEmail] = useState('');
+      const [reqPhone, setReqPhone] = useState('');
+      const [tlName, setTlName] = useState('');
+      const [tlEmail, setTlEmail] = useState('');
+      
+      // Single Estimate States
+      const [category, setCategory] = useState('');
+      const [subCategory, setSubCategory] = useState('');
+      const [puja, setPuja] = useState('');
+      const [amount, setAmount] = useState('');
+      const [purchaser, setPurchaser] = useState('');
+      const [payTo, setPayTo] = useState('');
+      const [statusType, setStatusType] = useState('Estimate');
+      const [description, setDescription] = useState('');
+      
+      // Multi-payment (Actual) States
+      const [requestCount, setRequestCount] = useState(1);
+      const [paymentRequests, setPaymentRequests] = useState([
+        { puja: '', category: '', subCategory: '', amount: '', payTo: '', description: '', files: [] }
+      ]);
+      const [payMode, setPayMode] = useState('');
+      const [zelleId, setZelleId] = useState('');
+      
+      // File Upload states
+      const [selectedFiles, setSelectedFiles] = useState([]);
+      const [dragActive, setDragActive] = useState(false);
+      const fileInputRef = useRef(null);
+
+      // Dashboard Search/Filters
+      const [searchTerm, setSearchTerm] = useState('');
+      const [selectedCat, setSelectedCat] = useState('');
+      const [selectedPay, setSelectedPay] = useState('');
+      const [selectedType, setSelectedType] = useState('');
+      const [selectedPuja, setSelectedPuja] = useState('');
+      const [pageSize, setPageSize] = useState(25);
+      const [currentPage, setCurrentPage] = useState(1);
+
+      const [errors, setErrors] = useState({});
+      const [submitSuccess, setSubmitSuccess] = useState(false);
+      const [lastId, setLastId] = useState(null);
+      const [lastSubmittedStatus, setLastSubmittedStatus] = useState('Estimate');
+
+      // Secure OTP Verification States
+      const [showLoginModal, setShowLoginModal] = useState(false);
+      const [loginEmail, setLoginEmail] = useState('');
+      const [otpSent, setOtpSent] = useState(false);
+      const [enteredOtp, setEnteredOtp] = useState('');
+      const [isVerifying, setIsVerifying] = useState(false);
+      const [loginError, setLoginError] = useState('');
+
+      // Auto-fill Requester Email if logged in
+      useEffect(() => {
+        if (activeEmail && !reqEmail) {
+          setReqEmail(activeEmail);
+        }
+      }, [activeEmail]);
+
+      // Fetch all server data from Apps Script on mount
+      useEffect(() => {
+        loadDataFromServer();
+      }, []);
+
+      const loadDataFromServer = () => {
+        setIsLoading(true);
+        if (typeof google !== 'undefined' && google.script && google.script.run) {
+          google.script.run
+            .withSuccessHandler((response) => {
+              setItems(response.items || []);
+              setLookups(response.lookups || { categories: [], statuses: [], payStatuses: [], purchasers: [], pujas: [], payTos: [], payModes: [], catSubcats: {} });
+              setRbacList(response.rbac || []);
+              setBudgets(response.budgets || []);
+              
+              // Prioritize browser-persisted email (via verified OTP)
+              const storedEmail = localStorage.getItem('durgabari_user_email') || '';
+              const finalEmail = storedEmail || response.activeUserEmail || '';
+              setActiveEmail(finalEmail);
+              
+              // Determine context
+              determineUserContext(finalEmail, response.rbac || []);
+              setIsLoading(false);
+            })
+            .withFailureHandler((err) => {
+              alert('Failed to fetch data from Google Sheet. Details: ' + err.toString());
+              setIsLoading(false);
+            })
+            .getItemsData();
+        } else {
+          // Dev Environment Fallback
+          simulateDevEnvironment();
+        }
+      };
+
+      const simulateDevEnvironment = () => {
+        console.warn('Apps Script environment not detected. Running simulation.');
+        // Pre-populate mock lookups
+        setLookups({
+          categories: [
+            "Prasad & Bhog",
+            "Deity Decorations",
+            "Tent & Sound",
+            "Cultural Programs",
+            "Volunteers Food",
+            "Priest Dakshina & Travel",
+            "Security & Facilities",
+            "Printing & Stationery",
+            "Miscellaneous"
+          ],
+          statuses: ["Estimate", "Actual"],
+          payStatuses: ["New", "Accepted", "Rejected", "Paid"],
+          purchasers: [
+            "Treasurer Direct",
+            "Committee Member Reimbursement",
+            "Vendor Direct Invoice",
+            "Chairman Discretionary Fund"
+          ],
+          pujas: [
+            "Durga Puja",
+            "Laxmi Puja",
+            "Kali Puja",
+            "Saraswati Puja",
+            "Sathyana Puja",
+            "Siva Puja"
+          ],
+          payTos: [
+            "H-E-B Grocery",
+            "Sweet Shop & Catering",
+            "Tent Rentals Inc.",
+            "Priest Dakshina Fund",
+            "City Police Department",
+            "Quick Print & Design",
+            "Volunteer Petty Cash Panel",
+            "Durgabari General Treasurer"
+          ],
+          payModes: ["Zelle", "Check", "Cash", "Bank Transfer", "Other"],
+          catSubcats: {
+            "Prasad & Bhog": ["Fruits", "Sweets", "Grocery items", "Disposables"],
+            "Deity Decorations": ["Flowers", "Saree/Dhoti", "Ornaments", "Deity Crowns"],
+            "Tent & Sound": ["Stage setup", "Sound system hire", "Lighting & Rigging"],
+            "Cultural Programs": ["Artist fee", "Accommodation", "Artist Travel", "Sound monitor"],
+            "Volunteers Food": ["Lunch", "Dinner", "Snacks & Tea"],
+            "Priest Dakshina & Travel": ["Priest Dakshina", "Priest Travel reimbursement"],
+            "Security & Facilities": ["Police guards", "Cleaning service", "Waste disposal"],
+            "Printing & Stationery": ["Puja flyers", "Banners", "Receipt books"],
+            "Miscellaneous": ["General supplies", "Emergency cash"]
+          }
+        });
+        setRbacList([
+          { role: 'Chairman', email: 'president@durgabari.org' },
+          { role: 'Treasurer', email: 'treasurer@durgabari.org' },
+          { role: 'Secretary', email: 'secretary@durgabari.org' },
+          { role: 'DBTreasurer', email: 'dbtreasurer@durgabari.org' }
+        ]);
+        setBudgets([
+          { category: "Prasad & Bhog", budget: 6000 },
+          { category: "Deity Decorations", budget: 4000 },
+          { category: "Tent & Sound", budget: 9000 },
+          { category: "Cultural Programs", budget: 5000 },
+          { category: "Volunteers Food", budget: 3000 },
+          { category: "Priest Dakshina & Travel", budget: 3500 },
+          { category: "Security & Facilities", budget: 5000 },
+          { category: "Printing & Stationery", budget: 1500 },
+          { category: "Miscellaneous", budget: 2500 }
+        ]);
+        setItems([
+          {
+            id: 1719582100,
+            date: "2026-06-25",
+            requester: "Amitava Dey",
+            reqEmail: "amitava.dey@durgabari.org",
+            reqPhone: "832-555-0120",
+            teamLead: "Soumitra Roy",
+            tlEmail: "soumitra.roy@durgabari.org",
+            category: "Prasad & Bhog",
+            description: "Purchase of high-quality Basmati rice, Ghee, and spices for Puja Bhog preparation.",
+            amount: 850.00,
+            purchaser: "Committee Member Reimbursement",
+            payStatus: "Accepted",
+            status: "Actual",
+            timestamp: "2026-06-25 10:15:32",
+            filename: "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf?fileName=receipt_basmati.pdf",
+            puja: "Durga Puja",
+            payTo: "Sweet Shop & Catering",
+            subCategory: "Grocery items"
+          },
+          {
+            id: 1719593200,
+            date: "2026-06-26",
+            requester: "Pranab Banerji",
+            reqEmail: "pranab.b@durgabari.org",
+            reqPhone: "281-555-0144",
+            teamLead: "Amitava Dey",
+            tlEmail: "amitava.dey@durgabari.org",
+            category: "Deity Decorations",
+            description: "Traditional flower garlands and Shola decorations imported for main Durga idol.",
+            amount: 1200.00,
+            purchaser: "Vendor Direct Invoice",
+            payStatus: "Accepted",
+            status: "Estimate",
+            timestamp: "2026-06-26 14:40:00",
+            filename: "",
+            puja: "Durga Puja"
+          },
+          {
+            id: 1719604300,
+            date: "2026-06-27",
+            requester: "Ananya Sen",
+            reqEmail: "ananya.sen@gmail.com",
+            reqPhone: "713-555-0182",
+            teamLead: "",
+            tlEmail: "",
+            category: "Cultural Programs",
+            description: "Sound monitor rentals and stage lighting fixtures for Saturday evening performances.",
+            amount: 2400.00,
+            purchaser: "Vendor Direct Invoice",
+            payStatus: "New",
+            status: "Estimate",
+            timestamp: "2026-06-27 11:05:12",
+            filename: "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf",
+            puja: "Durga Puja"
+          },
+          {
+            id: 1719615400,
+            date: "2026-06-27",
+            requester: "Rajat K. Guha",
+            reqEmail: "rguha@durgabari.org",
+            reqPhone: "832-555-0177",
+            teamLead: "Treasurer",
+            tlEmail: "treasurer@durgabari.org",
+            category: "Security & Facilities",
+            description: "Police detail and parking management services for peak pushpanjali hours.",
+            amount: 1500.00,
+            purchaser: "Treasurer Direct",
+            payStatus: "Accepted",
+            status: "Actual",
+            timestamp: "2026-06-27 16:30:45",
+            filename: "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf",
+            puja: "Durga Puja"
+          },
+          {
+            id: 1719626500,
+            date: "2026-06-28",
+            requester: "Tanuja Mitra",
+            reqEmail: "tanuja@gmail.com",
+            reqPhone: "281-555-0115",
+            teamLead: "Ananya Sen",
+            tlEmail: "ananya.sen@gmail.com",
+            category: "Miscellaneous",
+            description: "First aid kits, sanitizers, and emergency volunteer jackets.",
+            amount: 320.00,
+            purchaser: "Committee Member Reimbursement",
+            payStatus: "Rejected",
+            status: "Actual",
+            timestamp: "2026-06-28 09:12:01",
+            filename: "",
+            puja: "Durga Puja"
+          }
+        ]);
+        
+        const storedEmail = localStorage.getItem('durgabari_user_email') || 'president@durgabari.org';
+        setActiveEmail(storedEmail);
+        determineUserContext(storedEmail, [
+          { role: 'Chairman', email: 'president@durgabari.org' },
+          { role: 'Treasurer', email: 'treasurer@durgabari.org' },
+          { role: 'Secretary', email: 'secretary@durgabari.org' },
+          { role: 'DBTreasurer', email: 'dbtreasurer@durgabari.org' }
+        ]);
+        setIsLoading(false);
+      };
+
+      const isValidEmail = (email) => {
+        const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+        return emailRegex.test((email || '').trim());
+      };
+
+      const isValidPhone = (phone) => {
+        if (!phone) return false;
+        const cleaned = phone.replace(/[\s\-()+]/g, '');
+        const hasValidChars = /^[0-9\s\-()+]+$/.test(phone);
+        return hasValidChars && cleaned.length >= 10 && cleaned.length <= 15;
+      };
+
+      const determineUserContext = (email, rbac) => {
+        const cleanEmail = email.trim().toLowerCase();
+        if (!cleanEmail) {
+          setUserContext({ email: '', role: 'General', isObserver: false, isExecutive: false });
+          return;
+        }
+
+        const roles = rbac.filter(r => r.email.trim().toLowerCase() === cleanEmail);
+        if (roles.some(r => r.role === 'Chairman' || r.role === 'President')) {
+          setUserContext({ email, role: 'Chairman', isObserver: false, isExecutive: true });
+        } else if (roles.some(r => r.role === 'Treasurer')) {
+          setUserContext({ email, role: 'Treasurer', isObserver: false, isExecutive: true });
+        } else if (roles.some(r => r.role === 'Secretary')) {
+          setUserContext({ email, role: 'Secretary', isObserver: true, isExecutive: true });
+        } else if (roles.some(r => r.role === 'DBTreasurer')) {
+          setUserContext({ email, role: 'DBTreasurer', isObserver: true, isExecutive: false });
+        } else {
+          setUserContext({ email, role: 'General', isObserver: false, isExecutive: false });
+        }
+      };
+
+      // OTP Login Handlers
+      const handleSendOtp = (e) => {
+        e.preventDefault();
+        if (!isValidEmail(loginEmail)) {
+          setLoginError('Please enter a valid email address.');
+          return;
+        }
+        setLoginError('');
+        setIsVerifying(true);
+
+        if (typeof google !== 'undefined' && google.script && google.script.run) {
+          google.script.run
+            .withSuccessHandler((response) => {
+              setIsVerifying(false);
+              if (response.success) {
+                setOtpSent(true);
+              } else {
+                setLoginError(response.message || 'Failed to send verification code.');
+              }
+            })
+            .withFailureHandler((err) => {
+              setIsVerifying(false);
+              setLoginError('Error: ' + err.toString());
+            })
+            .sendOTP(loginEmail);
+        } else {
+          // Simulation environment
+          setTimeout(() => {
+            setIsVerifying(false);
+            setOtpSent(true);
+            console.log('Simulation OTP sent to:', loginEmail, 'Passcode: 123456');
+          }, 1000);
+        }
+      };
+
+      const handleVerifyOtp = (e) => {
+        e.preventDefault();
+        if (!enteredOtp || enteredOtp.trim().length !== 6) {
+          setLoginError('Please enter the 6-digit passcode.');
+          return;
+        }
+        setLoginError('');
+        setIsVerifying(true);
+
+        if (typeof google !== 'undefined' && google.script && google.script.run) {
+          google.script.run
+            .withSuccessHandler((response) => {
+              setIsVerifying(false);
+              if (response.success) {
+                const verifiedEmail = response.email;
+                localStorage.setItem('durgabari_user_email', verifiedEmail);
+                setActiveEmail(verifiedEmail);
+                determineUserContext(verifiedEmail, rbacList);
+                setShowLoginModal(false);
+                resetLoginState();
+              } else {
+                setLoginError(response.message || 'Incorrect passcode.');
+              }
+            })
+            .withFailureHandler((err) => {
+              setIsVerifying(false);
+              setLoginError('Error: ' + err.toString());
+            })
+            .verifyOTP(loginEmail, enteredOtp);
+        } else {
+          // Simulation
+          setTimeout(() => {
+            setIsVerifying(false);
+            if (enteredOtp.trim() === '123456') {
+              localStorage.setItem('durgabari_user_email', loginEmail);
+              setActiveEmail(loginEmail);
+              determineUserContext(loginEmail, rbacList);
+              setShowLoginModal(false);
+              resetLoginState();
+            } else {
+              setLoginError('Incorrect passcode. Use 123456 in simulation.');
+            }
+          }, 1000);
+        }
+      };
+
+      const handleSignOut = () => {
+        localStorage.removeItem('durgabari_user_email');
+        setActiveEmail('');
+        setUserContext({ email: '', role: 'General', isObserver: false, isExecutive: false });
+        setCurrentTab('input');
+      };
+
+      const resetLoginState = () => {
+        setLoginEmail('');
+        setOtpSent(false);
+        setEnteredOtp('');
+        setLoginError('');
+        setIsVerifying(false);
+      };
+
+      // Helper to search approved estimates for a given email
+      const getApprovedEstimatesForEmail = (email) => {
+        if (!email || !email.trim()) return [];
+        return items.filter(item => {
+          if (
+            item.status !== 'Estimate' || 
+            item.reqEmail.trim().toLowerCase() !== email.trim().toLowerCase() || 
+            item.payStatus !== 'Accepted'
+          ) {
+            return false;
+          }
+          const estAmount = Number(item.amount) || 0;
+          const linkedTotal = getLinkedActualsTotal(item.id);
+          const availableAmount = estAmount - linkedTotal;
+          return availableAmount > 0.005;
+        });
+      };
+
+      // Helper to calculate total amount of Actual payments linked to an Estimate ID
+      const getLinkedActualsTotal = (estimateId) => {
+        return items
+          .filter(item => 
+            item.status === 'Actual' && 
+            Number(item.estimateId) === Number(estimateId) && 
+            item.payStatus !== 'Rejected' &&
+            item.payStatus !== 'Cancelled'
+          )
+          .reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+      };
+
+      const handleLinkEstimate = (index, estimate) => {
+        setPaymentRequests(prev => prev.map((item, idx) => {
+          if (idx === index) {
+            return {
+              ...item,
+              puja: estimate.puja || '',
+              category: estimate.category || '',
+              description: estimate.description || '',
+              amount: estimate.amount.toString(),
+              estimateId: estimate.id
+            };
+          }
+          return item;
+        }));
+      };
+
+      const handleUnlinkEstimate = (index) => {
+        setPaymentRequests(prev => prev.map((item, idx) => {
+          if (idx === index) {
+            return {
+              ...item,
+              puja: '',
+              category: '',
+              subCategory: '',
+              description: '',
+              amount: '',
+              estimateId: undefined
+            };
+          }
+          return item;
+        }));
+      };
+
+      const handleRequestCountChange = (count) => {
+        setRequestCount(count);
+        setPaymentRequests(prev => {
+          const current = [...prev];
+          if (count > current.length) {
+            for (let i = current.length; i < count; i++) {
+              current.push({ puja: '', category: '', subCategory: '', amount: '', payTo: '', description: '', files: [] });
+            }
+          } else if (count < current.length) {
+            return current.slice(0, count);
+          }
+          return current;
+        });
+      };
+
+      const handleFilesForIndex = (index, fileList) => {
+        const validTypes = [
+          'application/pdf', 
+          'image/jpeg', 
+          'image/png', 
+          'application/msword', 
+          'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+        ];
+
+        for (let i = 0; i < fileList.length; i++) {
+          const file = fileList[i];
+          if (file.size > 5 * 1024 * 1024) {
+            alert(`File "${file.name}" exceeds 5MB limit.`);
+            continue;
+          }
+          if (!validTypes.includes(file.type) && !file.name.match(/\.(pdf|jpg|jpeg|png|doc|docx)$/i)) {
+            alert(`File "${file.name}" has an invalid format. PDF, JPG, PNG or DOC only.`);
+            continue;
+          }
+
+          const reader = new FileReader();
+          const currentFileName = file.name;
+          const currentFileSize = file.size;
+          const currentFileType = file.type;
+          reader.onload = () => {
+            const rawBase64 = reader.result.split(',')[1];
+            setPaymentRequests(prev => prev.map((item, idx) => {
+              if (idx === index) {
+                const existing = item.files || [];
+                if (existing.some(f => f.name === currentFileName && f.size === currentFileSize)) {
+                  return item;
+                }
+                return {
+                  ...item,
+                  files: [...existing, {
+                    file: file,
+                    name: currentFileName,
+                    size: currentFileSize,
+                    type: currentFileType,
+                    base64: rawBase64,
+                    mimeType: currentFileType
+                  }]
+                };
+              }
+              return item;
+            }));
+          };
+          reader.readAsDataURL(file);
+        }
+      };
+
+      const removeFileForIndex = (reqIdx, fileIdx) => {
+        setPaymentRequests(prev => prev.map((item, idx) => {
+          if (idx === reqIdx) {
+            return {
+              ...item,
+              files: item.files.filter((_, fIdx) => fIdx !== fileIdx)
+            };
+          }
+          return item;
+        }));
+      };
+
+      // Form validation
+      const validateForm = () => {
+        const newErrors = {};
+        if (!reqName.trim()) newErrors.reqName = 'Requester name is required.';
+        if (!reqEmail.trim()) {
+          newErrors.reqEmail = 'Requester email is required.';
+        } else if (!isValidEmail(reqEmail)) {
+          newErrors.reqEmail = 'Invalid email address.';
+        }
+        if (!reqPhone.trim()) {
+          newErrors.reqPhone = 'Requester phone number is required.';
+        } else if (!isValidPhone(reqPhone)) {
+          newErrors.reqPhone = 'Invalid phone number format.';
+        }
+        if (tlEmail.trim() && !isValidEmail(tlEmail)) {
+          newErrors.tlEmail = 'Invalid email address.';
+        }
+
+        if (statusType === 'Estimate') {
+          if (!puja) newErrors.puja = 'Puja selection is required.';
+          if (!category) newErrors.category = 'Category selection is required.';
+          if (!purchaser) newErrors.purchaser = 'Purchaser method is required.';
+          if (!amount || parseFloat(amount) <= 0) newErrors.amount = 'Valid positive amount in USD is required.';
+          if (!description.trim()) {
+            newErrors.description = 'Item purpose and specific Puja association details are required.';
+          } else if (description.trim().length < 10) {
+            newErrors.description = 'Description must be at least 10 characters.';
+          }
+        } else {
+          // Actual (Multi-Payment) mode
+          paymentRequests.forEach((req, idx) => {
+            if (!req.puja) newErrors[`req-${idx}-puja`] = 'Puja is required.';
+            if (!req.category) newErrors[`req-${idx}-category`] = 'Category is required.';
+            if (!req.amount || parseFloat(req.amount) <= 0) newErrors[`req-${idx}-amount`] = 'Valid amount is required.';
+            if (!req.payTo) newErrors[`req-${idx}-payTo`] = 'Recipient (Pay To) is required.';
+            if (!req.description || !req.description.trim()) {
+              newErrors[`req-${idx}-description`] = 'Description is required.';
+            } else if (req.description.trim().length < 10) {
+              newErrors[`req-${idx}-description`] = 'Description must be at least 10 characters.';
+            }
+            if (!req.files || req.files.length === 0) {
+              newErrors[`req-${idx}-file`] = 'At least one supporting receipt or invoice is mandatory for Actual payments.';
+            }
+          });
+
+          // Validate that total amount of all linked Actual payments to any Estimate does not exceed the Estimate amount
+          const estimateTotals = {};
+          paymentRequests.forEach((req) => {
+            if (req.estimateId) {
+              const estId = Number(req.estimateId);
+              const val = parseFloat(req.amount) || 0;
+              estimateTotals[estId] = (estimateTotals[estId] || 0) + val;
+            }
+          });
+
+          Object.entries(estimateTotals).forEach(([estIdStr, currentSum]) => {
+            const estId = Number(estIdStr);
+            const estimateItem = items.find(item => Number(item.id) === estId && item.status === 'Estimate');
+            if (estimateItem) {
+              const existingLinkedTotal = getLinkedActualsTotal(estId);
+              const totalActuals = existingLinkedTotal + currentSum;
+              const maxEstAmount = Number(estimateItem.amount) || 0;
+              if (totalActuals - maxEstAmount > 0.005) {
+                const errMsg = `Total of linked Actual payments ($${totalActuals.toFixed(2)}) exceeds Estimate #${estId} amount ($${maxEstAmount.toFixed(2)}). Please unlink Actual payments from Estimate #${estId} such that their total is less than or equal to the Estimate amount ($${maxEstAmount.toFixed(2)}) and re-submit.`;
+                newErrors.estimateExceeded = errMsg;
+                paymentRequests.forEach((req, idx) => {
+                  if (Number(req.estimateId) === estId) {
+                    newErrors[`req-${idx}-estimate`] = errMsg;
+                  }
+                });
+              }
+            }
+          });
+
+          if (!payMode) {
+            newErrors.payMode = 'Please select a Payment Mode.';
+          } else {
+            if (payMode.toLowerCase() === 'zelle' && !zelleId.trim()) {
+              newErrors.zelleId = 'Zelle ID / Phone / Email is required for Zelle payments.';
+            } else if (payMode.toLowerCase() === 'other' && !zelleId.trim()) {
+              newErrors.zelleId = 'Payment instructions are required for Other payment mode.';
+            }
+          }
+        }
+
+        setErrors(newErrors);
+        return Object.keys(newErrors).length === 0;
+      };
+
+      // Handle file drop/upload (multiple files) - Estimate Mode
+      const processFiles = (fileList) => {
+        const validTypes = [
+          'application/pdf', 
+          'image/jpeg', 
+          'image/png', 
+          'application/msword', 
+          'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+        ];
+
+        for (let i = 0; i < fileList.length; i++) {
+          const file = fileList[i];
+          if (file.size > 5 * 1024 * 1024) {
+            alert(`File "${file.name}" exceeds 5MB limit.`);
+            continue;
+          }
+          if (!validTypes.includes(file.type) && !file.name.match(/\.(pdf|jpg|jpeg|png|doc|docx)$/i)) {
+            alert(`File "${file.name}" has an invalid format. PDF, JPG, PNG or DOC only.`);
+            continue;
+          }
+
+          const reader = new FileReader();
+          const currentFileName = file.name;
+          const currentFileSize = file.size;
+          const currentFileType = file.type;
+          reader.onload = () => {
+            const rawBase64 = reader.result.split(',')[1];
+            setSelectedFiles(prev => {
+              // Avoid duplicates
+              if (prev.some(f => f.name === currentFileName && f.size === currentFileSize)) {
+                return prev;
+              }
+              return [...prev, {
+                file: file,
+                name: currentFileName,
+                size: currentFileSize,
+                type: currentFileType,
+                base64: rawBase64,
+                mimeType: currentFileType
+              }];
+            });
+          };
+          reader.readAsDataURL(file);
+        }
+      };
+
+      const removeSelectedFile = (index) => {
+        setSelectedFiles(prev => prev.filter((_, i) => i !== index));
+      };
+
+      const handleFormSubmit = (e) => {
+        e.preventDefault();
+        if (!validateForm()) return;
+
+        setIsSubmitting(true);
+
+        if (statusType === 'Estimate') {
+          const dataPayload = {
+            requester: reqName.trim(),
+            reqEmail: reqEmail.trim(),
+            reqPhone: reqPhone.trim(),
+            teamLead: tlName.trim(),
+            tlEmail: tlEmail.trim(),
+            category: category,
+            puja: puja,
+            amount: parseFloat(amount),
+            purchaser: purchaser,
+            status: statusType,
+            description: description.trim(),
+            payTo: payTo || '',
+            subCategory: subCategory || ''
+          };
+
+          const filesArray = selectedFiles.map(f => ({
+            base64: f.base64,
+            name: f.name,
+            mimeType: f.mimeType
+          }));
+
+          if (typeof google !== 'undefined' && google.script && google.script.run) {
+            google.script.run
+              .withSuccessHandler((result) => {
+                if (result.success) {
+                  setLastId(result.id);
+                  setLastSubmittedStatus(statusType);
+                  setSubmitSuccess(true);
+                  clearFormFields();
+                  loadDataFromServer();
+                } else {
+                  alert('Submit failed: ' + result.message);
+                }
+                setIsSubmitting(false);
+              })
+              .withFailureHandler((err) => {
+                alert('Error during submission: ' + err.toString());
+                setIsSubmitting(false);
+              })
+              .submitPurchaseRequest(dataPayload, filesArray, '', '');
+          } else {
+            // Simulator submission
+            setTimeout(() => {
+              const mockId = Math.floor(Date.now() / 1000);
+              const mockUrls = selectedFiles.map(f => `https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf?fileName=${encodeURIComponent(f.name)}`).join(', ');
+              
+              const newItem = {
+                id: mockId,
+                date: new Date().toISOString().split('T')[0],
+                requester: reqName.trim(),
+                reqEmail: reqEmail.trim(),
+                reqPhone: reqPhone.trim(),
+                teamLead: tlName.trim(),
+                tlEmail: tlEmail.trim(),
+                category: category,
+                puja: puja,
+                amount: parseFloat(amount),
+                purchaser: purchaser,
+                payStatus: 'New',
+                status: statusType,
+                timestamp: new Date().toISOString().replace('T', ' ').substring(0, 19),
+                filename: mockUrls,
+                payTo: payTo || '',
+                subCategory: subCategory || ''
+              };
+              
+              setItems(prev => [newItem, ...prev]);
+              setLastId(mockId);
+              setLastSubmittedStatus(statusType);
+              setSubmitSuccess(true);
+              clearFormFields();
+              setIsSubmitting(false);
+            }, 1500);
+          }
+        } else {
+          // Actual (Multi-Payment) Sequential Batch Upload
+          const submitBatch = (requests, index, idList) => {
+            if (index >= requests.length) {
+              setLastId(idList.length > 1 ? idList.join(', #') : idList[0]);
+              setLastSubmittedStatus(statusType);
+              setSubmitSuccess(true);
+              clearFormFields();
+              if (typeof google !== 'undefined' && google.script && google.script.run) {
+                loadDataFromServer();
+              }
+              setIsSubmitting(false);
+              return;
+            }
+
+            const req = requests[index];
+            const dataPayload = {
+              requester: reqName.trim(),
+              reqEmail: reqEmail.trim(),
+              reqPhone: reqPhone.trim(),
+              teamLead: tlName.trim(),
+              tlEmail: tlEmail.trim(),
+              category: req.category,
+              puja: req.puja,
+              amount: parseFloat(req.amount),
+              purchaser: req.payTo, // purchaser maps to recipient
+              status: 'Actual',
+              description: req.description.trim(),
+              payTo: req.payTo,
+              subCategory: req.subCategory,
+              estimateId: req.estimateId,
+              payMode: payMode,
+              zelleId: zelleId
+            };
+
+            const filesArray = req.files.map(f => ({
+              base64: f.base64,
+              name: f.name,
+              mimeType: f.mimeType
+            }));
+
+            if (typeof google !== 'undefined' && google.script && google.script.run) {
+              google.script.run
+                .withSuccessHandler((result) => {
+                  if (result.success) {
+                    submitBatch(requests, index + 1, [...idList, result.id]);
+                  } else {
+                    alert(`Submit failed for request #${index + 1}: ${result.message}`);
+                    setIsSubmitting(false);
+                  }
+                })
+                .withFailureHandler((err) => {
+                  alert(`Error submitting request #${index + 1}: ${err.toString()}`);
+                  setIsSubmitting(false);
+                })
+                .submitPurchaseRequest(dataPayload, filesArray, '', '');
+            } else {
+              // Simulator mode
+              setTimeout(() => {
+                const mockId = Math.floor(Date.now() / 1000) + index;
+                const mockUrls = req.files.map(f => `https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf?fileName=${encodeURIComponent(f.name)}`).join(', ');
+                
+                const newItem = {
+                  id: mockId,
+                  date: new Date().toISOString().split('T')[0],
+                  requester: reqName.trim(),
+                  reqEmail: reqEmail.trim(),
+                  reqPhone: reqPhone.trim(),
+                  teamLead: tlName.trim(),
+                  tlEmail: tlEmail.trim(),
+                  category: req.category,
+                  puja: req.puja,
+                  amount: parseFloat(req.amount),
+                  purchaser: req.payTo,
+                  payStatus: 'New',
+                  status: 'Actual',
+                  timestamp: new Date().toISOString().replace('T', ' ').substring(0, 19),
+                  filename: mockUrls,
+                  payTo: req.payTo,
+                  subCategory: req.subCategory,
+                  estimateId: req.estimateId,
+                  payMode: payMode,
+                  zelleId: zelleId
+                };
+
+                setItems(prev => [newItem, ...prev]);
+                submitBatch(requests, index + 1, [...idList, mockId]);
+              }, 1200);
+            }
+          };
+
+          submitBatch(paymentRequests, 0, []);
+        }
+      };
+
+      const clearFormFields = () => {
+        setReqName('');
+        setReqEmail(activeEmail || '');
+        setReqPhone('');
+        setTlName('');
+        setTlEmail('');
+        setCategory('');
+        setSubCategory('');
+        setPuja('');
+        setAmount('');
+        setPurchaser('');
+        setPayTo('');
+        setStatusType('Estimate');
+        setDescription('');
+        setSelectedFiles([]);
+        setErrors({});
+        setRequestCount(1);
+        setPaymentRequests([
+          { puja: '', category: '', subCategory: '', amount: '', payTo: '', description: '', files: [] }
+        ]);
+        setPayMode('');
+        setZelleId('');
+        if (fileInputRef.current) fileInputRef.current.value = '';
+      };
+
+      // Approval / rejection handling
+      const handleApproveReject = (id, targetStatus) => {
+        setIsLoading(true);
+        if (typeof google !== 'undefined' && google.script && google.script.run) {
+          google.script.run
+            .withSuccessHandler((response) => {
+              if (response.success) {
+                loadDataFromServer();
+              } else {
+                alert('Action failed: ' + response.message);
+                setIsLoading(false);
+              }
+            })
+            .withFailureHandler((err) => {
+              alert('Error: ' + err.toString());
+              setIsLoading(false);
+            })
+            .updatePaymentStatus(id, targetStatus);
+        } else {
+          // Simulation local approve/reject
+          setItems(prev => prev.map(item => item.id === id ? { ...item, payStatus: targetStatus } : item));
+          setIsLoading(false);
+        }
+      };
+
+      // Filtered items logic
+      const filteredItems = useMemo(() => {
+        return items.filter(item => {
+          const matchesSearch = 
+            item.requester.toLowerCase().includes(searchTerm.toLowerCase()) ||
+            (item.teamLead && item.teamLead.toLowerCase().includes(searchTerm.toLowerCase())) ||
+            (item.description && item.description.toLowerCase().includes(searchTerm.toLowerCase())) ||
+            item.id.toString().includes(searchTerm);
+
+          const matchesCat = selectedCat ? item.category === selectedCat : true;
+          const matchesPuja = selectedPuja ? item.puja === selectedPuja : true;
+          
+          let matchesPay = true;
+          if (selectedPay) {
+            if (selectedPay === 'New/Pending') matchesPay = item.payStatus === 'New';
+            else if (selectedPay === 'Accepted/Approved') matchesPay = item.payStatus === 'Accepted';
+            else if (selectedPay === 'Rejected/Cancelled') matchesPay = item.payStatus === 'Rejected';
+            else matchesPay = item.payStatus === selectedPay;
+          }
+
+          const matchesType = selectedType ? item.status === selectedType : true;
+
+          return matchesSearch && matchesCat && matchesPuja && matchesPay && matchesType;
+        }).sort((a, b) => b.id - a.id);
+      }, [items, searchTerm, selectedCat, selectedPuja, selectedPay, selectedType]);
+
+      useEffect(() => {
+        setCurrentPage(1);
+      }, [searchTerm, selectedCat, selectedPay, selectedType, selectedPuja, pageSize]);
+
+      const totalPages = Math.ceil(filteredItems.length / pageSize) || 1;
+      const paginatedItems = useMemo(() => {
+        const startIdx = (currentPage - 1) * pageSize;
+        return filteredItems.slice(startIdx, startIdx + pageSize);
+      }, [filteredItems, currentPage, pageSize]);
+
+      // Export Expense Ledger to CSV
+      const handleExportCSV = () => {
+        if (filteredItems.length === 0) return;
+
+        const headers = [
+          'ID',
+          'Date',
+          'Requester Name',
+          'Requester Email',
+          'Requester Phone',
+          'Team Lead',
+          'Puja Event',
+          'Category',
+          'Sub Category',
+          'Description',
+          'Amount ($)',
+          'Pay To',
+          'Payment Mode',
+          'Zelle ID / Payment Instructions',
+          'Request Type',
+          'Status'
+        ];
+
+        const escapeCSV = (val) => {
+          if (val === null || val === undefined) return '""';
+          const str = String(val).replace(/"/g, '""');
+          return `"${str}"`;
+        };
+
+        const rows = filteredItems.map((item) => [
+          item.id,
+          item.date,
+          item.requester,
+          item.reqEmail,
+          item.reqPhone || '',
+          item.teamLead || '',
+          item.puja || '',
+          item.category || '',
+          item.subCategory || '',
+          item.description || '',
+          item.amount,
+          item.payTo || '',
+          item.payMode || '',
+          item.zelleId || '',
+          item.status || '',
+          item.payStatus || ''
+        ].map(escapeCSV).join(','));
+
+        const csvString = [headers.join(','), ...rows].join('\n');
+        const blob = new Blob([csvString], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.setAttribute('download', `Houston_Durgabari_Expense_Ledger_${new Date().toISOString().split('T')[0]}.csv`);
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+      };
+
+       // Calculations
+      const stats = useMemo(() => {
+        let totalRequested = 0;
+        let totalAccepted = 0;
+        let totalPaid = 0;
+        let totalPending = 0;
+        let totalRejected = 0;
+        let estimates = 0;
+        let actuals = 0;
+
+        items.forEach(item => {
+          if (item.payStatus !== 'Rejected') {
+            totalRequested += item.amount;
+          }
+          if (item.payStatus === 'Accepted') {
+            totalAccepted += item.amount;
+          } else if (item.payStatus === 'Paid') {
+            totalPaid += item.amount;
+          } else if (item.payStatus === 'New') {
+            totalPending += item.amount;
+          } else if (item.payStatus === 'Rejected') {
+            totalRejected += item.amount;
+          }
+          if (item.status === 'Estimate') estimates++;
+          else actuals++;
+        });
+
+        const totalCount = items.length || 1;
+        const totalBudget = budgets.reduce((sum, b) => sum + b.budget, 0);
+
+        return {
+          totalRequested,
+          totalAccepted,
+          totalPaid,
+          totalPending,
+          totalRejected,
+          estRatio: (estimates / totalCount) * 100,
+          actRatio: (actuals / totalCount) * 100,
+          estimates,
+          actuals,
+          totalBudget
+        };
+      }, [items, budgets]);
+
+      return (
+        <div className="flex flex-col min-h-screen">
+          {/* Top orange gradient bar */}
+          <div className="h-1.5 bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 w-full"></div>
+
+          {/* Secure OTP Login Modal */}
+          {showLoginModal && (
+            <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-in fade-in duration-200">
+              <div className="bg-white rounded-2xl max-w-sm w-full border border-slate-100 shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200">
+                {/* Brand Gradient Bar */}
+                <div className="h-1.5 bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 w-full"></div>
+                
+                <div className="p-6 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-base font-display font-bold text-slate-900">
+                      {otpSent ? 'Enter Passcode' : 'Verify Identity'}
+                    </h3>
+                    <button 
+                      onClick={() => setShowLoginModal(false)}
+                      className="text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-50 transition-all"
+                    >
+                      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <line x1="18" y1="6" x2="6" y2="18" />
+                        <line x1="6" y1="6" x2="18" y2="18" />
+                      </svg>
+                    </button>
+                  </div>
+
+                  {!otpSent ? (
+                    <form onSubmit={handleSendOtp} className="space-y-4">
+                      <p className="text-xs text-slate-500 leading-relaxed">
+                        Enter your email address below. We'll instantly send a secure 6-digit passcode to verify your identity.
+                      </p>
+                      
+                      <div className="space-y-1">
+                        <label className="text-xs font-semibold text-slate-700 block">Email Address</label>
+                        <input 
+                          type="email" 
+                          required
+                          value={loginEmail} 
+                          onChange={(e) => setLoginEmail(e.target.value)} 
+                          placeholder="youremail@domain.com" 
+                          className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-hidden focus:border-amber-500 focus:ring-1 focus:ring-amber-200" 
+                        />
+                      </div>
+
+                      {loginError && (
+                        <p className="text-[10px] text-rose-500 font-semibold">{loginError}</p>
+                      )}
+
+                      <button 
+                        type="submit" 
+                        disabled={isVerifying}
+                        className="w-full py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-lg shadow-xs hover:shadow-md transition-all active:scale-95 flex items-center justify-center gap-1.5"
+                      >
+                        {isVerifying ? (
+                          <>
+                            <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                            <span>Sending Code...</span>
+                          </>
+                        ) : (
+                          <>
+                            <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                              <line x1="22" x2="11" y1="2" y2="13" />
+                              <polygon points="22 2 15 22 11 13 2 9 22 2" />
+                            </svg>
+                            <span>Send Verification Passcode</span>
+                          </>
+                        )}
+                      </button>
+                    </form>
+                  ) : (
+                    <form onSubmit={handleVerifyOtp} className="space-y-4">
+                      <p className="text-xs text-slate-500 leading-relaxed">
+                        We have sent a secure passcode to <strong className="text-slate-800 font-mono text-[11px]">{loginEmail}</strong>. Please enter the 6-digit code below:
+                      </p>
+
+                      <div className="space-y-1">
+                        <label className="text-xs font-semibold text-slate-700 block">6-Digit Passcode</label>
+                        <input 
+                          type="text" 
+                          maxLength="6"
+                          required
+                          value={enteredOtp} 
+                          onChange={(e) => setEnteredOtp(e.target.value.replace(/\D/g, ''))} 
+                          placeholder="000000" 
+                          className="w-full px-3 py-2 text-center text-sm font-mono tracking-widest font-bold border border-slate-200 rounded-lg focus:outline-hidden focus:border-amber-500 focus:ring-1 focus:ring-amber-200 animate-pulse" 
+                        />
+                      </div>
+
+                      {loginError && (
+                        <p className="text-[10px] text-rose-500 font-semibold">{loginError}</p>
+                      )}
+
+                      <div className="flex items-center justify-between text-[11px]">
+                        <button 
+                          type="button" 
+                          onClick={() => setOtpSent(false)} 
+                          className="text-slate-400 hover:text-slate-600 font-medium hover:underline"
+                        >
+                          &larr; Change Email
+                        </button>
+                        <button 
+                          type="button" 
+                          onClick={handleSendOtp} 
+                          className="text-amber-600 hover:text-amber-700 font-bold hover:underline"
+                        >
+                          Resend Code
+                        </button>
+                      </div>
+
+                      <button 
+                        type="submit" 
+                        disabled={isVerifying}
+                        className="w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg shadow-xs hover:shadow-md transition-all active:scale-95 flex items-center justify-center gap-1.5"
+                      >
+                        {isVerifying ? (
+                          <>
+                            <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                            <span>Verifying...</span>
+                          </>
+                        ) : (
+                          <>
+                            <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                              <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+                              <polyline points="22 4 12 14.01 9 11.01" />
+                            </svg>
+                            <span>Verify & Log In</span>
+                          </>
+                        )}
+                      </button>
+                    </form>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Header */}
+          <header className="bg-white border-b border-slate-200 px-4 py-5 shadow-xs">
+            <div className="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                            <div className="flex items-start gap-3">
+                <div className="p-2 bg-emerald-50 border border-emerald-200 text-emerald-600 rounded-xl">
+                  <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                    <line x1="12" y1="1" x2="12" y2="23"></line>
+                    <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
+                  </svg>
+                </div>
+                <div>
+                  <h1 className="text-xl sm:text-2xl font-display font-bold text-slate-900 leading-tight">
+                    Houston Durgabari Puja
+                  </h1>
+                  <p className="text-xs font-semibold text-slate-500 mt-0.5">
+                    Central Purchase Request & Approvals System
+                  </p>
+                </div>
+              </div>
+
+              {/* Read only user email header */}
+              <div className="self-end md:self-center flex flex-col items-end gap-1">
+                <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-2 px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-slate-700 text-xs">
+                    <div className={`w-1.5 h-1.5 ${activeEmail ? 'bg-emerald-500 animate-ping' : 'bg-slate-300'} rounded-full`}></div>
+                    <span className="text-slate-400">Logged In As:</span>
+                    <span className="font-mono text-slate-900 font-semibold">{activeEmail || 'Guest / Anonymous'}</span>
+                    <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold uppercase">
+                      {userContext.role || 'General'}
+                    </span>
+                  </div>
+                  
+                  {activeEmail ? (
+                    <button 
+                      onClick={handleSignOut}
+                      className="px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-semibold rounded-lg shadow-2xs hover:shadow-xs transition-all active:scale-95 flex items-center gap-1"
+                      title="Sign Out"
+                    >
+                      <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                        <polyline points="16 17 21 12 16 7" />
+                        <line x1="21" x2="9" y1="12" y2="12" />
+                      </svg>
+                      <span>Sign Out</span>
+                    </button>
+                  ) : (
+                    <button 
+                      onClick={() => { resetLoginState(); setShowLoginModal(true); }}
+                      className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-lg shadow-xs hover:shadow-md transition-all active:scale-95 flex items-center gap-1 animate-pulse"
+                    >
+                      <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
+                        <polyline points="10 17 15 12 10 7" />
+                        <line x1="15" x2="3" y1="12" y2="12" />
+                      </svg>
+                      <span>Admin Sign in</span>
+                    </button>
+                  )}
+                </div>
+                {!activeEmail && (
+                  <p className="text-[10px] text-slate-400 font-medium italic mt-0.5">
+                    Log in not required to submit requests
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {/* Navigation Tab selection */}
+            <div className="max-w-7xl mx-auto mt-6 flex items-center gap-2 border-t border-slate-100 pt-4">
+              <button
+                onClick={() => setCurrentTab('input')}
+                className={`px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg transition-all ${
+                  currentTab === 'input' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                }`}
+              >
+                User Input Form
+              </button>
+
+              {userContext.isExecutive && (
+                <button
+                  onClick={() => setCurrentTab('dashboard')}
+                  className={`px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg transition-all flex items-center gap-1.5 ${
+                    currentTab === 'dashboard' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                  }`}
+                >
+                  <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M20 13c0 5-3.5 7.5-7.66 9.7a1 1 0 0 1-.68 0C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.8 17 5 19 5a1 1 0 0 1 1 1z"/>
+                  </svg>
+                  <span>Admin Dashboard</span>
+                </button>
+              )}
+            </div>
+          </header>
+
+          {/* Main Workspace content */}
+          <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
+            
+            {/* Loading Indicator overlay */}
+            {isLoading && (
+              <div className="bg-white/80 backdrop-blur-xs border border-slate-200 rounded-xl p-4 flex items-center justify-center gap-3">
+                <div className="w-5 h-5 border-2 border-amber-600 border-t-transparent rounded-full animate-spin"></div>
+                <span className="text-xs font-semibold text-slate-600">Syncing with Google Sheets ledger...</span>
+              </div>
+            )}
+
+            {/* TAB 1: USER INPUT FORM */}
+            {currentTab === 'input' && (
+              <div className="space-y-6">
+                
+                {submitSuccess && (
+                  <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-in fade-in duration-200">
+                    <div className="bg-white rounded-2xl max-w-md w-full border border-slate-100 shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200">
+                      {/* Brand Gradient Bar */}
+                      <div className="h-1.5 bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 w-full"></div>
+                      
+                      <div className="p-6 text-center space-y-4">
+                        <div className="mx-auto w-12 h-12 bg-emerald-50 text-emerald-600 border border-emerald-100 rounded-full flex items-center justify-center">
+                          <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+                            <polyline points="22 4 12 14.01 9 11.01" />
+                          </svg>
+                        </div>
+
+                        <div className="space-y-1">
+                          <h3 className="text-lg font-display font-bold text-slate-900">Thank You!</h3>
+                          <p className="text-xs text-slate-400 font-semibold tracking-wide uppercase">{lastSubmittedStatus === 'Estimate' ? 'Purchase' : 'Payment'} Request Logged Successfully</p>
+                        </div>
+
+                        <p className="text-xs text-slate-600 leading-relaxed">
+                          Your {lastSubmittedStatus === 'Estimate' ? 'purchase' : 'payment'} request has been saved with ID <strong className="font-mono text-slate-950">#{lastId}</strong>.
+                          A real-time HTML alert email has been sent to you, your sub-committee lead, and the Puja executive committee for immediate tracking and sign-off.
+                        </p>
+
+                        <div className="pt-2">
+                          <button 
+                            onClick={() => setSubmitSuccess(false)}
+                            className="w-full py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-lg shadow-xs hover:shadow-md transition-all active:scale-95 flex items-center justify-center gap-1.5"
+                          >
+                            <span>Create Another Request</span>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                <div className="bg-gradient-to-br from-amber-50 to-amber-100/50 border border-amber-200 rounded-2xl p-6 relative overflow-hidden shadow-2xs animate-in fade-in duration-200">
+                  <div className="absolute right-0 bottom-0 opacity-10 pointer-events-none translate-x-10 translate-y-10">
+                    <svg className="w-64 h-64 text-amber-900" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      <path d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364-6.364l-.707.707M6.343 17.657l-.707.707m0-12.728l.707.707m11.314 11.314l.707.707M12 5a7 7 0 100 14 7 7 0 000-14z"/>
+                    </svg>
+                  </div>
+                  <div className="max-w-3xl">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200 uppercase tracking-wide">
+                      <svg className="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                        <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+                      </svg>
+                      <span>General Purchase Submissions Portal</span>
+                    </span>
+                    <h2 className="text-xl sm:text-2xl font-display font-bold text-slate-900 mt-3">
+                      {statusType === 'Estimate' ? 'Submit a New Purchase Request' : 'Submit a Payment Request'}
+                    </h2>
+                    <p className="text-xs text-slate-600 mt-1.5 leading-relaxed">
+                      All Pujas expenditures must be submitted through this central form. Submissions will trigger automated team lead notifications, budget validation, and route directly to the Chairman and Secretary for final executive sign-off.
+                    </p>
+                  </div>
+                </div>
+
+                <form onSubmit={handleFormSubmit} className="bg-white border border-slate-200 rounded-2xl shadow-xs overflow-hidden">
+                  <div className="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <div className="w-2.5 h-2.5 bg-amber-500 rounded-full" />
+                      <h3 className="text-xs font-semibold text-slate-800 tracking-wide uppercase">
+                        {statusType === 'Estimate' ? 'New Purchase Request (Estimate)' : 'Payment Request (Actual)'}
+                      </h3>
+                    </div>
+                    <span className="text-[11px] text-slate-400 font-medium">
+                      * Fields are mandatory
+                    </span>
+                  </div>
+
+                  <div className="p-6 space-y-6">
+                    {/* Section 0: Status Type Selection */}
+                    <div className="space-y-3" id="status-type-selection-container">
+                      <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+                        <svg className="h-3.5 w-3.5 text-amber-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"/>
+                          <path d="M14 2v4a2 2 0 0 0 2 2h4"/>
+                          <path d="M10 9H8"/>
+                          <path d="M16 13H8"/>
+                          <path d="M16 17H8"/>
+                        </svg>
+                        <span>1. Select Form / Request Status Type</span>
+                      </span>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <button
+                          type="button"
+                          onClick={() => { setStatusType('Estimate'); setErrors({}); }}
+                          className={`flex items-start gap-3.5 p-4 rounded-xl border-2 text-left transition-all ${
+                            statusType === 'Estimate'
+                              ? 'border-amber-500 bg-amber-50/40 text-amber-900 ring-2 ring-amber-500/10'
+                              : 'border-slate-200 hover:border-slate-300 bg-white text-slate-700'
+                          }`}
+                        >
+                          <div className={`mt-0.5 w-4 h-4 rounded-full border-4 flex items-center justify-center shrink-0 ${
+                            statusType === 'Estimate' ? 'border-amber-600 bg-amber-600' : 'border-slate-300'
+                          }`} />
+                          <div>
+                            <span className="block text-xs font-bold">Estimate (Provisional Request)</span>
+                            <span className="block text-[10px] text-slate-500 mt-1 leading-relaxed">
+                              Submit a cost estimate or quote for general budget review. All fields remain original.
+                            </span>
+                          </div>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => { setStatusType('Actual'); setErrors({}); }}
+                          className={`flex items-start gap-3.5 p-4 rounded-xl border-2 text-left transition-all ${
+                            statusType === 'Actual'
+                              ? 'border-amber-500 bg-amber-50/40 text-amber-900 ring-2 ring-amber-500/10'
+                              : 'border-slate-200 hover:border-slate-300 bg-white text-slate-700'
+                          }`}
+                        >
+                          <div className={`mt-0.5 w-4 h-4 rounded-full border-4 flex items-center justify-center shrink-0 ${
+                            statusType === 'Actual' ? 'border-amber-600 bg-amber-600' : 'border-slate-300'
+                          }`} />
+                          <div>
+                            <span className="block text-xs font-bold">Actual (Final Receipt / Payment Request)</span>
+                            <span className="block text-[10px] text-slate-500 mt-1 leading-relaxed">
+                              Submit a final receipt, invoice, or direct payment request. Supporting documents are mandatory.
+                            </span>
+                          </div>
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="h-px bg-slate-100" />
+
+                    {/* Requester Info */}
+                    <div>
+                      <h4 className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-3 flex items-center gap-1.5">
+                        <svg className="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/>
+                          <circle cx="12" cy="7" r="4"/>
+                        </svg>
+                        <span>2. Requester Profile & Subcommittee Leads</span>
+                      </h4>
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div className="space-y-1">
+                          <label className="text-xs font-semibold text-slate-700">Requester Name *</label>
+                          <input type="text" value={reqName} onChange={(e) => setReqName(e.target.value)} placeholder="Full Name" className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-hidden focus:border-amber-500 focus:ring-1 focus:ring-amber-200" />
+                          {errors.reqName && <p className="text-[10px] text-red-500 font-medium">{errors.reqName}</p>}
+                        </div>
+                        <div className="space-y-1">
+                          <label className="text-xs font-semibold text-slate-700">Requester Email Address *</label>
+                          <input type="email" value={reqEmail} onChange={(e) => setReqEmail(e.target.value)} placeholder="email@domain.com" className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-hidden focus:border-amber-500 focus:ring-1 focus:ring-amber-200" />
+                          {errors.reqEmail && <p className="text-[10px] text-red-500 font-medium">{errors.reqEmail}</p>}
+                        </div>
+                        <div className="space-y-1">
+                          <label className="text-xs font-semibold text-slate-700">Requester Phone No. *</label>
+                          <input type="tel" value={reqPhone} onChange={(e) => setReqPhone(e.target.value)} placeholder="e.g. 832-555-0199" className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-hidden focus:border-amber-500 focus:ring-1 focus:ring-amber-200" />
+                          {errors.reqPhone && <p className="text-[10px] text-red-500 font-medium">{errors.reqPhone}</p>}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="h-px bg-slate-100" />
+
+                    {/* Team Lead Routing */}
+                    <div>
+                      <h4 className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1 flex items-center gap-1">
+                        <svg className="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M15 2H9a2 2 0 0 0-2 2v2H3a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h18a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-4V4a2 2 0 0 0-2-2z"/>
+                          <rect width="20" height="14" x="2" y="6" rx="2"/>
+                          <path d="M12 11h.01"/>
+                          <path d="M16 16H8"/>
+                        </svg>
+                        <span>Team Lead (Optional Notification)</span>
+                      </h4>
+                      <p className="text-[10px] text-slate-400 mb-3">Optional. Will be copied on verification messages.</p>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div className="space-y-1">
+                          <label className="text-xs font-semibold text-slate-700">Lead Name</label>
+                          <input type="text" value={tlName} onChange={(e) => setTlName(e.target.value)} placeholder="Lead's Full Name" className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg" />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="text-xs font-semibold text-slate-700">Lead Email</label>
+                          <input type="email" value={tlEmail} onChange={(e) => setTlEmail(e.target.value)} placeholder="lead@domain.com" className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg" />
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="h-px bg-slate-100" />
+
+                    {/* Expense Details */}
+                    <div>
+                      {statusType === 'Estimate' && (
+                        <h4 className="text-[10px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1 pb-2 border-b border-slate-100 mb-4">
+                          <svg className="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                            <line x1="12" x2="12" y1="2" y2="22"/>
+                            <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
+                          </svg>
+                          <span>3. Estimate Details</span>
+                        </h4>
+                      )}
+
+                      {statusType === 'Estimate' ? (
+                        /* ================= ESTIMATE FORM ================= */
+                        <div className="space-y-4 animate-in fade-in duration-150">
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                            <div className="space-y-1">
+                              <label className="text-xs font-semibold text-slate-700">Associated Puja Event *</label>
+                              <select value={puja} onChange={(e) => setPuja(e.target.value)} className="w-full px-2 py-2 text-xs border border-slate-200 rounded-lg focus:outline-hidden">
+                                <option value="">Select Puja Event</option>
+                                {lookups.pujas && lookups.pujas.map(p => <option key={p} value={p}>{p}</option>)}
+                              </select>
+                              {errors.puja && <p className="text-[10px] text-red-500 font-medium">{errors.puja}</p>}
+                            </div>
+
+                            <div className="space-y-1">
+                              <label className="text-xs font-semibold text-slate-700">Category *</label>
+                              <select value={category} onChange={(e) => { setCategory(e.target.value); setSubCategory(''); }} className="w-full px-2 py-2 text-xs border border-slate-200 rounded-lg focus:outline-hidden">
+                                <option value="">Choose Category</option>
+                                {lookups.categories.map(cat => <option key={cat} value={cat}>{cat}</option>)}
+                              </select>
+                              {errors.category && <p className="text-[10px] text-red-500 font-medium">{errors.category}</p>}
+                            </div>
+
+                            <div className="space-y-1">
+                              <label className="text-xs font-semibold text-slate-700">Expense Sub-Category (Optional)</label>
+                              {lookups.catSubcats && lookups.catSubcats[category] ? (
+                                <select value={subCategory} onChange={(e) => setSubCategory(e.target.value)} className="w-full px-2 py-2 text-xs border border-slate-200 rounded-lg focus:outline-hidden">
+                                  <option value="">Select Sub-Category</option>
+                                  {lookups.catSubcats[category].map(sub => <option key={sub} value={sub}>{sub}</option>)}
+                                </select>
+                              ) : (
+                                <input type="text" value={subCategory} onChange={(e) => setSubCategory(e.target.value)} placeholder="e.g. Bhog sweets, fruits, etc." className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-hidden" />
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                            <div className="space-y-1">
+                              <label className="text-xs font-semibold text-slate-700">Estimated Cost (USD) *</label>
+                              <div className="relative">
+                                <span className="absolute left-3 top-2 text-xs text-slate-400 font-mono font-bold">$</span>
+                                <input type="number" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0.00" className="w-full pl-7 pr-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-hidden font-mono" />
+                              </div>
+                              {errors.amount && <p className="text-[10px] text-red-500 font-medium">{errors.amount}</p>}
+                            </div>
+
+                            <div className="space-y-1">
+                              <label className="text-xs font-semibold text-slate-700">Purchaser Method *</label>
+                              <select value={purchaser} onChange={(e) => setPurchaser(e.target.value)} className="w-full px-2 py-2 text-xs border border-slate-200 rounded-lg focus:outline-hidden">
+                                <option value="">Choose Purchaser</option>
+                                {lookups.purchasers.map(p => <option key={p} value={p}>{p}</option>)}
+                              </select>
+                              {errors.purchaser && <p className="text-[10px] text-red-500 font-medium">{errors.purchaser}</p>}
+                            </div>
+
+                            <div className="space-y-1">
+                              <label className="text-xs font-semibold text-slate-700">Recipient (Pay To)</label>
+                              <select value={payTo} onChange={(e) => setPayTo(e.target.value)} className="w-full px-2 py-2 text-xs border border-slate-200 rounded-lg focus:outline-hidden">
+                                <option value="">Select Recipient (Pay To)</option>
+                                {lookups.payTos && lookups.payTos.map(pt => <option key={pt} value={pt}>{pt}</option>)}
+                              </select>
+                            </div>
+                          </div>
+
+                          <div className="space-y-1">
+                            <label className="text-xs font-semibold text-slate-700">Description / Purpose of Items *</label>
+                            <textarea rows="2" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Specify purpose of item, quantity, store name, and exact Puja event association detail." className="w-full px-3 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-hidden" />
+                            {errors.description && <p className="text-[10px] text-red-500 font-medium">{errors.description}</p>}
+                          </div>
+                        </div>
+                      ) : (
+                        /* ================= ACTUAL (MULTI-PAYMENT) FORM ================= */
+                        <div className="space-y-6 animate-in fade-in duration-150">
+                          {/* Top Controls: Request Count & Estimate Lookup */}
+                          <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-4">
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                              <div className="space-y-1">
+                                <span className="block text-xs font-bold text-slate-700 uppercase tracking-wider">3. Submitting Multiple Payments?</span>
+                                <span className="text-[11px] text-slate-500 mt-0.5">Specify how many payment requests you want to submit right now to batch process them.</span>
+                              </div>
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                {[1, 2, 3, 4, 5].map(num => (
+                                  <button
+                                    key={num}
+                                    type="button"
+                                    onClick={() => handleRequestCountChange(num)}
+                                    className={`w-8 h-8 rounded-lg text-xs font-bold border transition-all ${
+                                      requestCount === num 
+                                        ? 'bg-slate-900 text-white border-slate-950 shadow-xs' 
+                                        : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                                    }`}
+                                  >
+                                    {num}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+
+                            {/* Estimate Lookups Option */}
+                            <div className="border-t border-slate-200 pt-3 space-y-2">
+                              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                <div className="space-y-0.5">
+                                  <span className="text-xs font-bold text-slate-800 flex items-center gap-1">
+                                    <svg className="h-3.5 w-3.5 text-amber-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                                      <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
+                                    </svg>
+                                    <span>Retrieve Approved Estimate Pre-fillings</span>
+                                  </span>
+                                  <p className="text-[10px] text-slate-400 font-medium">Link this Actual request with previous Accepted Estimates submitted under your email.</p>
+                                </div>
+                                <span className="text-[10px] bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded font-mono font-bold uppercase shrink-0">Accepted Estimates Lookup</span>
+                              </div>
+
+                              {/* Search panel */}
+                              <div className="bg-white border border-slate-150 p-3 rounded-lg space-y-2 text-xs">
+                                <div className="flex items-center gap-2">
+                                  <input 
+                                    type="email" 
+                                    placeholder="Enter Requester Email to Lookup Estimates" 
+                                    value={reqEmail} 
+                                    onChange={(e) => setReqEmail(e.target.value)} 
+                                    className="flex-1 px-3 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-hidden"
+                                  />
+                                </div>
+                                {getApprovedEstimatesForEmail(reqEmail).length > 0 ? (
+                                  <div className="space-y-1.5 max-h-40 overflow-y-auto no-scrollbar pt-1">
+                                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wide">Available Approved Estimates ({getApprovedEstimatesForEmail(reqEmail).length})</p>
+                                    {getApprovedEstimatesForEmail(reqEmail).map(est => {
+                                      const estAmount = Number(est.amount) || 0;
+                                      const linkedTotal = getLinkedActualsTotal(est.id);
+                                      const availAmount = Math.max(0, estAmount - linkedTotal);
+                                      return (
+                                        <div key={est.id} className="flex items-center justify-between bg-slate-50 border border-slate-155 rounded-lg p-2 hover:bg-slate-100 transition-all text-[11px]">
+                                          <div className="space-y-0.5 max-w-[65%]">
+                                            <p className="font-bold text-slate-800 truncate">{est.category} - {est.puja}</p>
+                                            <p className="text-[10px] text-slate-500 line-clamp-1 italic">"{est.description}"</p>
+                                            <p className="text-[10px] text-slate-400 font-mono">#{est.id} | Date: {est.date}</p>
+                                          </div>
+                                          <div className="flex items-center gap-2">
+                                            <div className="text-right font-mono shrink-0">
+                                              <p className="font-bold text-slate-700 text-[10px]">Est: ${estAmount.toFixed(2)}</p>
+                                              <p className="font-bold text-amber-600 text-[11px]">Avail: ${availAmount.toFixed(2)}</p>
+                                            </div>
+                                            <div className="flex flex-col gap-1">
+                                              {paymentRequests.map((_, rIdx) => (
+                                                <button
+                                                  key={rIdx}
+                                                  type="button"
+                                                  onClick={() => handleLinkEstimate(rIdx, est)}
+                                                  className="px-2 py-0.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded text-[9px] font-bold uppercase"
+                                                >
+                                                  Link Request #{rIdx + 1}
+                                                </button>
+                                              ))}
+                                            </div>
+                                          </div>
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+                                ) : (
+                                  <p className="text-[10px] text-slate-400 italic font-medium">No previous accepted Estimate requests found for "{reqEmail || 'specified email'}". Enter any email above to query.</p>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Render Request Cards */}
+                          <div className="space-y-4">
+                            {paymentRequests.map((req, idx) => (
+                              <div key={idx} className="bg-slate-50/50 border border-slate-200 rounded-xl p-5 space-y-4 relative animate-in slide-in-from-top-1">
+                                <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                                  <h5 className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
+                                    <span className="w-5 h-5 bg-slate-900 text-white rounded-full flex items-center justify-center text-[10px]">{idx + 1}</span>
+                                    <span>Payment Request #{idx + 1}</span>
+                                  </h5>
+
+                                  {req.estimateId ? (
+                                    <div className="flex items-center gap-1.5">
+                                      <span className="text-[10px] bg-emerald-50 text-emerald-800 border border-emerald-200 px-2 py-0.5 rounded font-bold uppercase">
+                                        Linked to Estimate #{req.estimateId}
+                                      </span>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleUnlinkEstimate(idx)}
+                                        className="text-[9px] text-slate-400 hover:text-red-500 font-bold uppercase underline"
+                                      >
+                                        Unlink
+                                      </button>
+                                    </div>
+                                  ) : (
+                                    <span className="text-[10px] text-slate-400 uppercase tracking-wider italic font-semibold">New Payment Request</span>
+                                  )}
+                                </div>
+
+                                {errors[`req-${idx}-estimate`] && (
+                                  <div className="bg-red-50 border border-red-200 p-3 rounded-lg text-xs text-red-700 font-medium my-2">
+                                    {errors[`req-${idx}-estimate`]}
+                                  </div>
+                                )}
+
+                                <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+                                  <div className="space-y-1">
+                                    <label className="text-xs font-semibold text-slate-700">Puja *</label>
+                                    <select 
+                                      value={req.puja} 
+                                      onChange={(e) => {
+                                        const val = e.target.value;
+                                        setPaymentRequests(prev => prev.map((item, rIdx) => rIdx === idx ? { ...item, puja: val } : item));
+                                      }} 
+                                      className="w-full px-2 py-2 text-xs border border-slate-200 rounded-lg focus:outline-hidden bg-white"
+                                    >
+                                      <option value="">Select Puja Event</option>
+                                      {lookups.pujas && lookups.pujas.map(p => <option key={p} value={p}>{p}</option>)}
+                                    </select>
+                                    {errors[`req-${idx}-puja`] && <p className="text-[10px] text-red-500 font-medium">{errors[`req-${idx}-puja`]}</p>}
+                                  </div>
+
+                                  <div className="space-y-1">
+                                    <div className="flex items-center justify-between">
+                                      <label className="text-xs font-semibold text-slate-700">Category *</label>
+                                      {req.estimateId && (
+                                        <span className="text-[9px] px-1.5 py-0.2 rounded bg-amber-50 text-amber-700 font-semibold border border-amber-200 uppercase tracking-wider">
+                                          Locked to Estimate
+                                        </span>
+                                      )}
+                                    </div>
+                                    <select 
+                                      value={req.category} 
+                                      onChange={(e) => {
+                                        const val = e.target.value;
+                                        setPaymentRequests(prev => prev.map((item, rIdx) => rIdx === idx ? { ...item, category: val, subCategory: '' } : item));
+                                      }} 
+                                      disabled={!!req.estimateId}
+                                      className="w-full px-2 py-2 text-xs border border-slate-200 rounded-lg focus:outline-hidden bg-white disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed"
+                                    >
+                                      <option value="">Choose Category</option>
+                                      {lookups.categories.map(cat => <option key={cat} value={cat}>{cat}</option>)}
+                                    </select>
+                                    {errors[`req-${idx}-category`] && <p className="text-[10px] text-red-500 font-medium">{errors[`req-${idx}-category`]}</p>}
+                                  </div>
+
+                                  <div className="space-y-1">
+                                    <label className="text-xs font-semibold text-slate-700">Sub-Category *</label>
+                                    {lookups.catSubcats && lookups.catSubcats[req.category] ? (
+                                      <select 
+                                        value={req.subCategory} 
+                                        onChange={(e) => {
+                                          const val = e.target.value;
+                                          setPaymentRequests(prev => prev.map((item, rIdx) => rIdx === idx ? { ...item, subCategory: val } : item));
+                                        }} 
+                                        className="w-full px-2 py-2 text-xs border border-slate-200 rounded-lg focus:outline-hidden bg-white"
+                                      >
+                                        <option value="">Select Sub-Category</option>
+                                        {lookups.catSubcats[req.category].map(sub => <option key={sub} value={sub}>{sub}</option>)}
+                                      </select>
+                                    ) : (
+                                      <input 
+                                        type="text" 
+                                        value={req.subCategory} 
+                                        onChange={(e) => {
+                                          const val = e.target.value;
+                                          setPaymentRequests(prev => prev.map((item, rIdx) => rIdx === idx ? { ...item, subCategory: val } : item));
+                                        }} 
+                                        placeholder="e.g. Fruits, sweets, flowers" 
+                                        className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-hidden bg-white" 
+                                      />
+                                    )}
+                                  </div>
+
+                                  <div className="space-y-1">
+                                    <label className="text-xs font-semibold text-slate-700">Pay To *</label>
+                                    <select 
+                                      value={req.payTo} 
+                                      onChange={(e) => {
+                                        const val = e.target.value;
+                                        setPaymentRequests(prev => prev.map((item, rIdx) => rIdx === idx ? { ...item, payTo: val } : item));
+                                      }} 
+                                      className="w-full px-2 py-2 text-xs border border-slate-200 rounded-lg focus:outline-hidden bg-white"
+                                    >
+                                      <option value="">Select Pay To</option>
+                                      {lookups.payTos && lookups.payTos.map(pt => <option key={pt} value={pt}>{pt}</option>)}
+                                    </select>
+                                    {errors[`req-${idx}-payTo`] && <p className="text-[10px] text-red-500 font-medium">{errors[`req-${idx}-payTo`]}</p>}
+                                  </div>
+                                </div>
+
+                                <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+                                  <div className="space-y-1 sm:col-span-1">
+                                    <label className="text-xs font-semibold text-slate-700">Actual Cost (USD) *</label>
+                                    <div className="relative">
+                                      <span className="absolute left-3 top-2 text-xs text-slate-400 font-mono font-bold">$</span>
+                                      <input 
+                                        type="number" 
+                                        step="0.01" 
+                                        value={req.amount} 
+                                        onChange={(e) => {
+                                          const val = e.target.value;
+                                          setPaymentRequests(prev => prev.map((item, rIdx) => rIdx === idx ? { ...item, amount: val } : item));
+                                        }} 
+                                        placeholder="0.00" 
+                                        className="w-full pl-7 pr-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-hidden font-mono bg-white" 
+                                      />
+                                    </div>
+                                    {errors[`req-${idx}-amount`] && <p className="text-[10px] text-red-500 font-medium">{errors[`req-${idx}-amount`]}</p>}
+                                  </div>
+
+                                  <div className="space-y-1 sm:col-span-3">
+                                    <label className="text-xs font-semibold text-slate-700">Description / Item Purpose *</label>
+                                    <textarea 
+                                      rows="2" 
+                                      value={req.description} 
+                                      onChange={(e) => {
+                                        const val = e.target.value;
+                                        setPaymentRequests(prev => prev.map((item, rIdx) => rIdx === idx ? { ...item, description: val } : item));
+                                      }} 
+                                      placeholder="Provide detailed specifics of what was purchased and item quantities." 
+                                      className="w-full px-3 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-hidden bg-white" 
+                                    />
+                                    {errors[`req-${idx}-description`] && <p className="text-[10px] text-red-500 font-medium">{errors[`req-${idx}-description`]}</p>}
+                                  </div>
+                                </div>
+
+                                {/* Supporting documents for this request index */}
+                                <div className="space-y-1 border-t border-slate-100 pt-3">
+                                  <span className="block text-xs font-bold text-slate-700">Supporting Document * (Mandatory for Actual status)</span>
+                                  <p className="text-[10px] text-slate-400 mb-2">Please upload at least one invoice or receipt as proof of purchase.</p>
+                                  
+                                  <div 
+                                    onClick={() => {
+                                      const el = document.getElementById(`file-input-${idx}`);
+                                      if (el) el.click();
+                                    }}
+                                    className="border-2 border-dashed border-slate-300 hover:border-amber-400 bg-white rounded-xl p-4 text-center cursor-pointer transition-all"
+                                  >
+                                    <input 
+                                      type="file" 
+                                      id={`file-input-${idx}`} 
+                                      onChange={(e) => { if (e.target.files) handleFilesForIndex(idx, e.target.files); }} 
+                                      accept=".pdf,image/jpeg,image/png,.doc,.docx" 
+                                      className="hidden" 
+                                      multiple 
+                                    />
+                                    <svg className="mx-auto h-5 w-5 text-slate-400 mb-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                                      <polyline points="17 8 12 3 7 8"/>
+                                      <line x1="12" x2="12" y1="3" y2="15"/>
+                                    </svg>
+                                    <p className="text-[11px] font-semibold text-slate-700">Attach Receipt / Invoice</p>
+                                    <p className="text-[9px] text-slate-400 mt-0.5">Click to browse (PDF, JPG, PNG or DOC up to 5MB)</p>
+                                  </div>
+
+                                  {errors[`req-${idx}-file`] && <p className="text-[10px] text-red-500 font-semibold">{errors[`req-${idx}-file`]}</p>}
+
+                                  {req.files && req.files.length > 0 && (
+                                    <div className="space-y-1.5 mt-2">
+                                      <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Attached Proofs ({req.files.length})</p>
+                                      {req.files.map((fileObj, fileIdx) => (
+                                        <div key={fileIdx} className="bg-white border border-slate-200 rounded-lg p-2.5 flex justify-between items-center text-[11px]">
+                                          <div className="flex items-center gap-1.5">
+                                            <span className="font-mono bg-emerald-100 text-emerald-800 px-1 py-0.5 rounded font-bold uppercase text-[8px]">
+                                              {fileObj.name.split('.').pop() || 'file'}
+                                            </span>
+                                            <span className="font-semibold text-slate-700 truncate max-w-xs">{fileObj.name}</span>
+                                            <span className="text-[9px] text-slate-400">({(fileObj.size / (1024 * 1024)).toFixed(2)} MB)</span>
+                                          </div>
+                                          <button type="button" onClick={() => removeFileForIndex(idx, fileIdx)} className="p-1 text-slate-400 hover:text-red-500">
+                                            <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                              <path d="M3 6h18"/>
+                                              <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/>
+                                              <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
+                                            </svg>
+                                          </button>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+
+                          {/* Payment Mode Selection */}
+                          <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4 shadow-xs mt-4" id="index-payment-mode-section">
+                            <div className="border-b border-slate-100 pb-3">
+                              <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                                4. Choose Payment Mode
+                              </h4>
+                              <p className="text-[11px] text-slate-500 mt-0.5">
+                                Select how the reimbursement or direct payment should be dispatched. This will apply to all payment request details above.
+                              </p>
+                            </div>
+
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                              <div className="space-y-1.5">
+                                <label className="block text-xs font-semibold text-slate-700" htmlFor="payment-mode-select">
+                                  Payment Mode <span className="text-amber-500">*</span>
+                                </label>
+                                <select
+                                  id="payment-mode-select"
+                                  value={payMode}
+                                  onChange={(e) => {
+                                    setPayMode(e.target.value);
+                                    setZelleId('');
+                                  }}
+                                  className={`w-full px-3 py-2 text-xs bg-white border ${
+                                    errors.payMode ? 'border-red-300 focus:border-red-500' : 'border-slate-200 focus:border-amber-500'
+                                  } rounded-lg focus:outline-hidden transition-all text-slate-800 font-medium`}
+                                >
+                                  <option value="">-- Select Payment Mode --</option>
+                                  {(lookups.payModes || ["Zelle", "Check", "Cash", "Bank Transfer", "Other"]).map((mode) => (
+                                    <option key={mode} value={mode}>
+                                      {mode}
+                                    </option>
+                                  ))}
+                                </select>
+                                {errors.payMode && (
+                                  <p className="text-[11px] text-red-500 font-medium">{errors.payMode}</p>
+                                )}
+                              </div>
+
+                              {/* Zelle ID / Instructions Input */}
+                              {payMode && (payMode.toLowerCase() === 'zelle' || payMode.toLowerCase() === 'other') && (
+                                <div className="space-y-1.5 animate-in fade-in duration-150">
+                                  <label className="block text-xs font-semibold text-slate-700" htmlFor="payment-mode-details">
+                                    {payMode.toLowerCase() === 'zelle' ? 'Zelle ID (Email / Phone / Name) *' : 'Payment Instructions *'}
+                                  </label>
+                                  <input
+                                    type="text"
+                                    id="payment-mode-details"
+                                    value={zelleId}
+                                    onChange={(e) => setZelleId(e.target.value)}
+                                    placeholder={
+                                      payMode.toLowerCase() === 'zelle' 
+                                        ? 'e.g. treasurer@durgabari.org or (832) 555-0199' 
+                                        : 'e.g. Mail check to 123 Main St, Houston TX, or Bank Routing & Acct'
+                                    }
+                                    className={`w-full px-3 py-2 text-xs bg-white border ${
+                                      errors.zelleId ? 'border-red-300 focus:border-red-500' : 'border-slate-200 focus:border-amber-500'
+                                    } rounded-lg focus:outline-hidden transition-all text-slate-800`}
+                                  />
+                                  {errors.zelleId && (
+                                    <p className="text-[11px] text-red-500 font-medium">{errors.zelleId}</p>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {statusType === 'Estimate' && (
+                      <>
+                        <div className="h-px bg-slate-100" />
+
+                        {/* Optional File upload (Estimate only) */}
+                        <div>
+                          <h4 className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2 flex items-center gap-1">
+                            <svg className="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                              <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/>
+                              <path d="M14 2v4a2 2 0 0 0 2 2h4"/>
+                              <path d="M10 9H8"/>
+                              <path d="M16 13H8"/>
+                              <path d="M16 17H8"/>
+                            </svg>
+                            <span>Supporting Document (Optional)</span>
+                          </h4>
+                          <p className="text-[10px] text-slate-400 mb-3">Accepts PDF, JPG, PNG, DOC (Max 5MB). Will upload to Google Drive.</p>
+
+                          <div 
+                            onDragOver={(e) => { e.preventDefault(); setDragActive(true); }}
+                            onDragLeave={() => setDragActive(false)}
+                            onDrop={(e) => { e.preventDefault(); setDragActive(false); if (e.dataTransfer.files) processFiles(e.dataTransfer.files); }}
+                            onClick={() => fileInputRef.current.click()}
+                            className={`border-2 border-dashed rounded-xl p-6 text-center cursor-pointer transition-all ${
+                              dragActive ? 'border-amber-500 bg-amber-50/50' : 'border-slate-300 hover:border-amber-400 bg-slate-50/20'
+                            }`}
+                          >
+                            <input type="file" ref={fileInputRef} onChange={(e) => { if (e.target.files) processFiles(e.target.files); }} accept=".pdf,image/jpeg,image/png,.doc,.docx" className="hidden" multiple />
+                            <svg className="mx-auto h-5 w-5 text-slate-400 mb-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                              <polyline points="17 8 12 3 7 8"/>
+                              <line x1="12" x2="12" y1="3" y2="15"/>
+                            </svg>
+                            <p className="text-xs font-semibold text-slate-700">Click to attach files or drag & drop</p>
+                            <p className="text-[10px] text-slate-400 mt-0.5">PDF, JPG, PNG or DOC up to 5MB (Multiple allowed)</p>
+                          </div>
+
+                          {selectedFiles.length > 0 && (
+                            <div className="space-y-2 mt-3" id="index-uploaded-files-list">
+                              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Attached Files ({selectedFiles.length})</p>
+                              {selectedFiles.map((f, idx) => (
+                                <div key={idx} className="bg-slate-50 border border-slate-200 rounded-xl p-3 flex justify-between items-center text-xs">
+                                  <div className="flex items-center gap-2">
+                                    <span className="font-mono bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded font-bold uppercase text-[9px]">
+                                      {f.name.split('.').pop() || 'file'}
+                                    </span>
+                                    <span className="font-semibold text-slate-700 line-clamp-1">{f.name}</span>
+                                    <span className="text-[10px] text-slate-400">({(f.size / (1024 * 1024)).toFixed(2)} MB)</span>
+                                  </div>
+                                  <button type="button" onClick={() => removeSelectedFile(idx)} className="p-1 text-slate-400 hover:text-red-500">
+                                    <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                      <path d="M3 6h18"/>
+                                      <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/>
+                                      <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
+                                    </svg>
+                                  </button>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      </>
+                    )}
+                  </div>
+
+                  {errors.estimateExceeded && (
+                    <div className="mx-6 p-4 bg-red-50 border border-red-200 rounded-xl flex items-start gap-3 shadow-sm">
+                      <div className="text-xs text-red-800 space-y-1">
+                        <p className="font-bold">Cannot submit: Estimate amount exceeded</p>
+                        <p className="leading-relaxed">{errors.estimateExceeded}</p>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="px-6 py-4 bg-slate-50 border-t border-slate-200 flex justify-end gap-3">
+                    <button type="button" onClick={clearFormFields} className="px-4 py-2 border border-slate-350 bg-white hover:bg-slate-100 text-slate-600 font-semibold rounded-lg text-xs transition-all">
+                      Clear Form
+                    </button>
+                    <button type="submit" disabled={isSubmitting} className="px-5 py-2.5 bg-gradient-to-r from-amber-600 to-amber-500 hover:from-amber-700 hover:to-amber-600 text-white font-bold rounded-lg text-xs shadow-xs transition-all flex items-center gap-1.5">
+                      {isSubmitting ? (
+                        <>
+                          <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                          <span>Submitting...</span>
+                        </>
+                      ) : (
+                        <>
+                          <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                            <line x1="22" x2="11" y1="2" y2="13"/>
+                            <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+                          </svg>
+                          <span>{statusType === 'Estimate' ? 'Submit Purchase Request' : `Submit ${paymentRequests.length} Payment Request${paymentRequests.length > 1 ? 's' : ''}`}</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </form>
+
+              </div>
+            )}
+
+            {/* TAB 2: TRANSACTIONS DASHBOARD */}
+            {currentTab === 'dashboard' && userContext.isExecutive && (
+              <div className="space-y-6 animate-in fade-in duration-150">
+                
+                {/* Executive warning context */}
+                {userContext.isObserver ? (
+                  <div className="bg-amber-50 border-l-4 border-amber-500 p-4 rounded-xl flex items-start gap-2.5 text-xs text-amber-800">
+                    <svg className="h-4 w-4 text-amber-600 shrink-0 mt-0.5 animate-pulse" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/>
+                      <line x1="12" x2="12" y1="9" y2="13"/>
+                      <line x1="12" x2="12.01" y1="17" y2="17"/>
+                    </svg>
+                    <div>
+                      <p className="font-bold">Logged In as Executive Observer (Secretary)</p>
+                      <p className="text-amber-700 mt-0.5">Read-only state active. Decision actions are disabled. Only administrators may approve or reject items.</p>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="bg-emerald-50 border-l-4 border-emerald-500 p-4 rounded-xl flex items-start gap-2.5 text-xs text-emerald-800">
+                    <svg className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M20 13c0 5-3.5 7.5-7.66 9.7a1 1 0 0 1-.68 0C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.8 17 5 19 5a1 1 0 0 1 1 1z"/>
+                    </svg>
+                    <div>
+                      <p className="font-bold">Administrator Authority Session Active ({userContext.role})</p>
+                      <p className="text-emerald-700 mt-0.5">You may click approval checkboxes or reject crosses. Changes sync directly back to spreadsheet.</p>
+                    </div>
+                  </div>
+                )}
+
+                {/* Statistics Cards */}
+                <div className="space-y-4">
+                  {/* Row 1 */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-2xs">
+                      <span className="text-[10px] font-bold text-emerald-600 uppercase tracking-wider block">Total Accepted</span>
+                      <span className="text-2xl font-display font-bold text-emerald-700 mt-1 block">
+                        ${stats.totalAccepted.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                      </span>
+                    </div>
+                    <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-2xs">
+                      <span className="text-[10px] font-bold text-teal-600 uppercase tracking-wider block">Total Paid</span>
+                      <span className="text-2xl font-display font-bold text-teal-700 mt-1 block">
+                        ${stats.totalPaid.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                      </span>
+                    </div>
+                    <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-2xs">
+                      <span className="text-[10px] font-bold text-amber-600 uppercase tracking-wider block">Total Pending Queue</span>
+                      <span className="text-2xl font-display font-bold text-amber-700 mt-1 block">
+                        ${stats.totalPending.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                      </span>
+                    </div>
+                    <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-2xs">
+                      <span className="text-[10px] font-bold text-rose-600 uppercase tracking-wider block">Total Rejected</span>
+                      <span className="text-2xl font-display font-bold text-rose-700 mt-1 block">
+                        ${stats.totalRejected.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Row 2 */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-2xs">
+                      <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Total Requested</span>
+                      <span className="text-2xl font-display font-bold text-slate-900 mt-1 block">
+                        ${stats.totalRequested.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                      </span>
+                    </div>
+                    <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-2xs">
+                      <span className="text-[10px] font-bold text-indigo-600 uppercase tracking-wider block">Total Budget</span>
+                      <span className="text-2xl font-display font-bold text-indigo-700 mt-1 block">
+                        ${stats.totalBudget.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Filter Controls */}
+                <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs grid grid-cols-1 sm:grid-cols-5 gap-3 text-xs">
+                  <div className="relative">
+                    <input type="text" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder="Search Requester, Lead, Purpose..." className="w-full pl-8 pr-3 py-2 border border-slate-200 bg-slate-50/50 rounded-lg text-xs" />
+                    <svg className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <circle cx="11" cy="11" r="8"/>
+                      <path d="m21 21-4.3-4.3"/>
+                    </svg>
+                  </div>
+                  
+                  <select value={selectedCat} onChange={(e) => setSelectedCat(e.target.value)} className="w-full px-2 py-2 border border-slate-200 bg-slate-50/50 rounded-lg">
+                    <option value="">All Categories</option>
+                    {lookups.categories.map(c => <option key={c} value={c}>{c}</option>)}
+                  </select>
+
+                  <select value={selectedPuja} onChange={(e) => setSelectedPuja(e.target.value)} className="w-full px-2 py-2 border border-slate-200 bg-slate-50/50 rounded-lg">
+                    <option value="">All Puja Events</option>
+                    {lookups.pujas && lookups.pujas.map(p => <option key={p} value={p}>{p}</option>)}
+                  </select>
+
+                  <select value={selectedPay} onChange={(e) => setSelectedPay(e.target.value)} className="w-full px-2 py-2 border border-slate-200 bg-slate-50/50 rounded-lg">
+                    <option value="">All Payment Statuses</option>
+                    <option value="New/Pending">New / Pending</option>
+                    <option value="Accepted/Approved">Accepted / Approved</option>
+                    <option value="Rejected/Cancelled">Rejected / Cancelled</option>
+                    <option value="Paid">Paid</option>
+                  </select>
+
+                  <select value={selectedType} onChange={(e) => setSelectedType(e.target.value)} className="w-full px-2 py-2 border border-slate-200 bg-slate-50/50 rounded-lg">
+                    <option value="">All Cost Types</option>
+                    <option value="Estimate">Estimates Only</option>
+                    <option value="Actual">Actuals Only</option>
+                  </select>
+                </div>
+
+                {/* Grid Ledger Table */}
+                <div className="bg-white border border-slate-200 rounded-2xl shadow-xs overflow-hidden">
+                  <div className="px-6 py-3 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row justify-between items-center gap-2 text-xs">
+                    <span className="font-bold text-slate-600 uppercase">Expense Ledger</span>
+                    <div className="flex items-center gap-3 flex-wrap">
+                      <button
+                        onClick={handleExportCSV}
+                        disabled={filteredItems.length === 0}
+                        className="inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 text-white font-semibold text-xs rounded-md shadow-xs transition-all active:scale-95 disabled:pointer-events-none cursor-pointer"
+                        title="Export current expense ledger to CSV file"
+                      >
+                        <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                          <polyline points="7 10 12 15 17 10"/>
+                          <line x1="12" x2="12" y1="15" y2="3"/>
+                        </svg>
+                        Export to CSV
+                      </button>
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-slate-500 font-medium">Items per page:</span>
+                        <select
+                          value={pageSize}
+                          onChange={(e) => setPageSize(Number(e.target.value))}
+                          className="bg-white border border-slate-300 rounded px-2 py-0.5 text-xs font-bold text-slate-700"
+                        >
+                          <option value={25}>25</option>
+                          <option value={50}>50</option>
+                          <option value={100}>100</option>
+                        </select>
+                      </div>
+                      <span className="text-slate-400 font-semibold">{filteredItems.length} records shown</span>
+                    </div>
+                  </div>
+
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse text-xs">
+                      <thead>
+                        <tr className="bg-slate-50/50 border-b border-slate-100 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                          <th className="py-2.5 px-4 text-center">ID</th>
+                          <th className="py-2.5 px-4">Date</th>
+                          <th className="py-2.5 px-4">Requester</th>
+                          <th className="py-2.5 px-4">Category</th>
+                          <th className="py-2.5 px-4">Description</th>
+                          <th className="py-2.5 px-4 text-right">Amount</th>
+                          <th className="py-2.5 px-4 text-center">Type</th>
+                          <th className="py-2.5 px-4 text-center">Pay Status</th>
+                          <th className="py-2.5 px-4 text-right">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {paginatedItems.map(item => (
+                          <tr key={item.id} className="hover:bg-slate-50/30">
+                            <td className="py-3 px-4 font-mono text-[10px] text-slate-400 text-center">#{item.id}</td>
+                            <td className="py-3 px-4 font-mono text-slate-500 whitespace-nowrap">{item.date}</td>
+                            <td className="py-3 px-4">
+                              <p className="font-bold text-slate-800">{item.requester}</p>
+                              <p className="text-[10px] text-slate-400 font-mono truncate">{item.reqEmail}</p>
+                              {item.reqPhone && (
+                                <p className="text-[10px] text-slate-500 font-mono">{item.reqPhone}</p>
+                              )}
+                            </td>
+                            <td className="py-3 px-4 font-semibold text-slate-600 whitespace-nowrap">{item.category}</td>
+                            <td className="py-3 px-4 max-w-xs text-slate-500">
+                              <p className="line-clamp-2">{item.description}</p>
+                              {item.filename && (
+                                <div className="flex flex-wrap gap-1.5 mt-1" id="index-supporting-docs-list">
+                                  {item.filename.split(',').map((urlStr, urlIdx) => {
+                                    const trimmedUrl = urlStr.trim();
+                                    if (!trimmedUrl) return null;
+                                    let label = "Supporting Doc";
+                                    try {
+                                      if (trimmedUrl.startsWith('http://') || trimmedUrl.startsWith('https://')) {
+                                        const urlObj = new URL(trimmedUrl);
+                                        const fileNameParam = urlObj.searchParams.get("fileName");
+                                        if (fileNameParam) {
+                                          label = fileNameParam;
+                                        } else {
+                                          const pathParts = urlObj.pathname.split('/');
+                                          const lastPart = pathParts[pathParts.length - 1];
+                                          if (lastPart && lastPart.includes('.')) {
+                                            label = decodeURIComponent(lastPart);
+                                          }
+                                        }
+                                      } else {
+                                        label = trimmedUrl;
+                                      }
+                                    } catch (e) {
+                                      label = trimmedUrl;
+                                    }
+                                    
+                                    if (label.length > 25) {
+                                      label = label.substring(0, 22) + "...";
+                                    }
+                                    
+                                    return (
+                                      <a key={urlIdx} href={trimmedUrl} target="_blank" className="text-[10px] text-amber-700 hover:underline font-bold mr-2 inline-flex items-center gap-0.5" title={trimmedUrl}>
+                                        <span>📄</span> {label}
+                                      </a>
+                                    );
+                                  })}
+                                </div>
+                              )}
+                            </td>
+                            <td className="py-3 px-4 text-right font-mono font-bold text-slate-900">${item.amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                            <td className="py-3 px-4 text-center whitespace-nowrap">
+                              <div className="flex flex-col items-center">
+                                <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${item.status === 'Actual' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>
+                                  {item.status}
+                                </span>
+                                {item.status === 'Actual' && item.estimateId && (
+                                  <span className="inline-flex items-center gap-0.5 text-[9px] font-mono font-bold text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded border border-indigo-200 mt-0.5" title={`Linked to Estimate #${item.estimateId}`}>
+                                    Linked Est #{item.estimateId}
+                                  </span>
+                                )}
+                                {item.status === 'Estimate' && (() => {
+                                  const linkedActuals = items.filter(i => i.status === 'Actual' && Number(i.estimateId) === Number(item.id));
+                                  if (linkedActuals.length === 0) return null;
+                                  return (
+                                    <span className="inline-flex items-center gap-0.5 text-[9px] font-mono font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200 mt-0.5" title={`Linked to Actual Payment #${linkedActuals.map(a => a.id).join(', #')}`}>
+                                      Linked Actual #{linkedActuals.map(a => a.id).join(', #')}
+                                    </span>
+                                  );
+                                })()}
+                              </div>
+                            </td>
+                            <td className="py-3 px-4 text-center whitespace-nowrap">
+                              <span className={`px-2 py-0.5 rounded-full text-[9px] font-bold ${
+                                item.payStatus === 'New' ? 'bg-amber-50 text-amber-700 border border-amber-200' :
+                                item.payStatus === 'Accepted' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' :
+                                item.payStatus === 'Rejected' ? 'bg-rose-50 text-rose-700 border border-rose-200' :
+                                'bg-indigo-50 text-indigo-700 border border-indigo-200'
+                              }`}>
+                                {item.payStatus}
+                              </span>
+                            </td>
+                             <td className="py-3 px-4 text-right whitespace-nowrap">
+                              {userContext.isObserver ? (
+                                <span className="text-[9px] text-slate-400 uppercase italic">Read Only</span>
+                              ) : (
+                                <div className="flex items-center justify-end gap-1.5">
+                                  {item.payStatus === 'New' ? (
+                                    <>
+                                      <button onClick={() => handleApproveReject(item.id, 'Accepted')} className="p-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded animate-in fade-in zoom-in-95" title="Approve">
+                                        <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                                          <polyline points="20 6 9 17 4 12"/>
+                                        </svg>
+                                      </button>
+                                      <button onClick={() => handleApproveReject(item.id, 'Rejected')} className="p-1 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded animate-in fade-in zoom-in-95" title="Reject">
+                                        <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                                          <line x1="18" x2="6" y1="6" y2="18"/>
+                                          <line x1="6" x2="18" y1="6" y2="18"/>
+                                        </svg>
+                                      </button>
+                                    </>
+                                  ) : item.payStatus === 'Accepted' && item.status === 'Actual' ? (
+                                    <div className="flex items-center gap-2">
+                                      <button
+                                        onClick={() => handleApproveReject(item.id, 'Paid')}
+                                        className="px-2.5 py-1 text-[10px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 hover:bg-indigo-100 rounded-md transition-all active:scale-90"
+                                      >
+                                        Pay Now
+                                      </button>
+                                      <span className="text-[10px] bg-slate-100 text-slate-400 px-2 py-0.5 rounded font-semibold uppercase">APPROVED</span>
+                                    </div>
+                                  ) : (
+                                    <span className="text-[10px] bg-slate-100 text-slate-400 px-2 py-0.5 rounded font-semibold uppercase">PROCESSED</span>
+                                  )}
+                                </div>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {/* Pagination Controls Footer */}
+                  <div className="px-6 py-3 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row justify-between items-center gap-2 text-xs">
+                    <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-slate-500 font-medium">Page size:</span>
+                        <select
+                          value={pageSize}
+                          onChange={(e) => setPageSize(Number(e.target.value))}
+                          className="bg-white border border-slate-300 rounded px-2 py-0.5 text-xs font-bold text-slate-700"
+                        >
+                          <option value={25}>25</option>
+                          <option value={50}>50</option>
+                          <option value={100}>100</option>
+                        </select>
+                      </div>
+                      <span className="text-slate-500 font-medium">
+                        Showing {filteredItems.length === 0 ? 0 : (currentPage - 1) * pageSize + 1} - {Math.min(currentPage * pageSize, filteredItems.length)} of {filteredItems.length} records
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                        disabled={currentPage === 1}
+                        className="px-3 py-1 bg-white border border-slate-200 text-slate-700 font-semibold text-xs rounded hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+                      >
+                        Previous
+                      </button>
+                      <span className="font-semibold text-slate-700 text-xs px-2">
+                        Page {currentPage} of {totalPages}
+                      </span>
+                      <button
+                        onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                        disabled={currentPage >= totalPages}
+                        className="px-3 py-1 bg-white border border-slate-200 text-slate-700 font-semibold text-xs rounded hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+                      >
+                        Next
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Budgets Tracker panel */}
+                <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs">
+                  <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wide border-b border-slate-100 pb-2 mb-3">Expenses By Category (Estimate, Actual, Total)</h4>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    {(() => {
+                      const linkedEstimateIds = new Set(
+                        items
+                          .filter(i => i.status === 'Actual' && i.estimateId && (i.payStatus === 'Accepted' || i.payStatus === 'Paid'))
+                          .map(i => i.estimateId)
+                      );
+                      return budgets.map(b => {
+                        // Calculate actual and estimate spent dynamically for accepted transactions
+                        const actualSpent = items.filter(i => i.category === b.category && (i.payStatus === 'Accepted' || i.payStatus === 'Paid') && i.status === 'Actual').reduce((s, i) => s + i.amount, 0);
+                        const estimateSpent = items.filter(i => i.category === b.category && i.payStatus === 'Accepted' && i.status === 'Estimate' && !linkedEstimateIds.has(i.id)).reduce((s, i) => s + i.amount, 0);
+                        const totalSpent = actualSpent + estimateSpent;
+                      
+                      const actualPct = b.budget > 0 ? (actualSpent / b.budget) * 100 : 0;
+                      const estimatePct = b.budget > 0 ? (estimateSpent / b.budget) * 100 : 0;
+                      const totalPct = b.budget > 0 ? (totalSpent / b.budget) * 100 : 0;
+                      
+                      const actualBarWidth = Math.min(actualPct, 100);
+                      const estimateBarWidth = Math.min(estimatePct, 100);
+                      const totalBarWidth = Math.min(totalPct, 100);
+                      
+                      const actualIsOver = actualSpent > b.budget;
+                      const estimateIsOver = estimateSpent > b.budget;
+                      const totalIsOver = totalSpent > b.budget;
+                      
+                      return (
+                        <div key={b.category} className="p-4 bg-slate-50 rounded-xl border border-slate-150 flex flex-col justify-between">
+                          <div className="flex justify-between items-start mb-2 gap-2">
+                            <p className="font-bold text-slate-800 text-xs truncate" title={b.category}>{b.category}</p>
+                            <span className="text-[10px] text-slate-500 shrink-0"><span className="font-bold text-slate-600">Budget:</span> <span className="font-bold font-mono text-slate-800">${Math.round(b.budget).toLocaleString('en-US')}</span></span>
+                          </div>
+                          
+                          <div className="space-y-2">
+                            {/* Actual Spent Bar */}
+                            <div className="space-y-1">
+                              <div className="flex justify-between text-[10px]">
+                                <span className="font-medium text-slate-500">Actual:</span>
+                                <span className="font-mono font-bold text-emerald-600">${Math.round(actualSpent).toLocaleString('en-US')} ({actualPct.toFixed(0)}%)</span>
+                              </div>
+                              <div className="h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                                <div className={`h-full ${actualIsOver ? 'bg-red-500' : actualPct > 80 ? 'bg-amber-500' : 'bg-emerald-500'}`} style={{ width: `${actualBarWidth}%` }}></div>
+                              </div>
+                            </div>
+
+                            {/* Estimate Spent Bar */}
+                            <div className="space-y-1">
+                              <div className="flex justify-between text-[10px]">
+                                <span className="font-medium text-slate-500">Estimate:</span>
+                                <span className="font-mono font-bold text-amber-600">${Math.round(estimateSpent).toLocaleString('en-US')} ({estimatePct.toFixed(0)}%)</span>
+                              </div>
+                              <div className="h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                                <div className={`h-full ${estimateIsOver ? 'bg-red-500' : estimatePct > 80 ? 'bg-amber-500' : 'bg-amber-400'}`} style={{ width: `${estimateBarWidth}%` }}></div>
+                              </div>
+                            </div>
+
+                            {/* Total (Actual + Estimate) Bar */}
+                            <div className="space-y-1">
+                              <div className="flex justify-between text-[10px]">
+                                <span className="font-medium text-slate-500">Total (Actual + Est):</span>
+                                <span className={`font-mono font-bold ${totalIsOver ? 'text-red-600' : 'text-indigo-600'}`}>${Math.round(totalSpent).toLocaleString('en-US')} ({totalPct.toFixed(0)}%)</span>
+                              </div>
+                              <div className="h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                                <div className={`h-full ${totalIsOver ? 'bg-red-500 animate-pulse' : totalPct > 80 ? 'bg-amber-500' : 'bg-indigo-500'}`} style={{ width: `${totalBarWidth}%` }}></div>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    });
+                  })()}
+                  </div>
+                </div>
+
+                {/* Category-Wise Budget vs. Actual Spent Chart */}
+                <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs mt-6">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-100 pb-3 mb-4 gap-2">
+                    <div className="flex items-center gap-2">
+                      <svg className="w-4 h-4 text-slate-500 shrink-0 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <line x1="18" x2="18" y1="20" y2="10"/>
+                        <line x1="12" x2="12" y1="20" y2="4"/>
+                        <line x1="6" x2="6" y1="20" y2="14"/>
+                      </svg>
+                      <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wide">Category-Wise Budget vs. Actual Spent Chart</h4>
+                    </div>
+                    <div className="flex items-center gap-4 text-[10px] font-semibold">
+                      <div className="flex items-center gap-1.5">
+                        <span className="w-3 h-3 bg-indigo-500 rounded-sm"></span>
+                        <span className="text-slate-600">Budget Limit</span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <span className="w-3 h-3 bg-emerald-500 rounded-sm"></span>
+                        <span className="text-slate-600">Actual Spent (Accepted/Paid)</span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <span className="w-3 h-3 bg-amber-500 rounded-sm"></span>
+                        <span className="text-slate-600">Accepted Estimate</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <p className="text-xs text-slate-500 mb-6 leading-relaxed">
+                    This side-by-side bar chart visualizes the allocated budget limit against actual finalized payments (type: <strong>Actual</strong>, status: <strong>Accepted</strong> or <strong>Paid</strong>) and accepted estimates (type: <strong>Estimate</strong>, status: <strong>Accepted</strong>) across all core categories.
+                  </p>
+
+                  <div className="overflow-x-auto pb-2">
+                    {(() => {
+                      const chartData = budgets.map(b => {
+                        const actualPaidSpent = items
+                          .filter(i => i.category === b.category && i.status === 'Actual' && (i.payStatus === 'Accepted' || i.payStatus === 'Paid'))
+                          .reduce((sum, i) => sum + i.amount, 0);
+                        const estimateAcceptedSpent = items
+                          .filter(i => i.category === b.category && i.status === 'Estimate' && i.payStatus === 'Accepted')
+                          .reduce((sum, i) => sum + i.amount, 0);
+                        return {
+                          category: b.category,
+                          budget: b.budget,
+                          actual: actualPaidSpent,
+                          estimate: estimateAcceptedSpent
+                        };
+                      });
+
+                      const maxChartValue = chartData.length > 0 
+                        ? Math.max(...chartData.map(d => Math.max(d.budget, d.actual, d.estimate))) * 1.1 
+                        : 100;
+                      const finalMaxVal = maxChartValue > 0 ? maxChartValue : 100;
+
+                      return (
+                        <div className="min-w-[600px] h-[320px] relative mt-4 flex flex-col justify-between">
+                          {/* Y-Axis Gridlines */}
+                          <div className="absolute inset-0 flex flex-col justify-between pointer-events-none border-l border-b border-slate-200 pl-10 pb-8">
+                            {[1, 0.75, 0.5, 0.25, 0].map((ratio, idx) => {
+                              const val = finalMaxVal * ratio;
+                              return (
+                                <div key={idx} className="w-full flex items-center relative h-0">
+                                  <span className="absolute left-0 -translate-x-full pr-2 text-[10px] font-mono text-slate-400 font-bold">
+                                    ${Math.round(val).toLocaleString('en-US')}
+                                  </span>
+                                  {ratio > 0 && <div className="w-full border-t border-dashed border-slate-150" />}
+                                </div>
+                              );
+                            })}
+                          </div>
+
+                          {/* Bars Area */}
+                          <div className="flex-1 flex justify-around items-end pl-10 pr-4 pb-8 z-10">
+                            {chartData.map(d => {
+                              const budgetHeightPct = finalMaxVal > 0 ? (d.budget / finalMaxVal) * 100 : 0;
+                              const actualHeightPct = finalMaxVal > 0 ? (d.actual / finalMaxVal) * 100 : 0;
+                              const estimateHeightPct = finalMaxVal > 0 ? (d.estimate / finalMaxVal) * 100 : 0;
+
+                              return (
+                                <div key={d.category} className="flex flex-col items-center group relative w-full px-1">
+                                  <div className="flex items-end gap-1 h-[200px] justify-center w-full">
+                                    {/* Budget Bar */}
+                                    <div 
+                                      className="w-6 bg-indigo-500 hover:bg-indigo-600 rounded-t-sm transition-all relative group flex items-end justify-center"
+                                      style={{ height: `${Math.max(budgetHeightPct, 2)}%` }}
+                                    >
+                                      {/* Tooltip */}
+                                      <div className="absolute bottom-full mb-1 bg-slate-800 text-white text-[9px] font-mono font-bold px-1.5 py-0.5 rounded shadow-sm opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-20 whitespace-nowrap">
+                                        Budget: ${Math.round(d.budget).toLocaleString('en-US')}
+                                      </div>
+                                    </div>
+
+                                    {/* Actual Bar */}
+                                    <div 
+                                      className="w-6 bg-emerald-500 hover:bg-emerald-600 rounded-t-sm transition-all relative group flex items-end justify-center"
+                                      style={{ height: `${Math.max(actualHeightPct, 2)}%` }}
+                                    >
+                                      {/* Tooltip */}
+                                      <div className="absolute bottom-full mb-1 bg-slate-800 text-white text-[9px] font-mono font-bold px-1.5 py-0.5 rounded shadow-sm opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-20 whitespace-nowrap">
+                                        Actual: ${Math.round(d.actual).toLocaleString('en-US')}
+                                      </div>
+                                    </div>
+
+                                    {/* Estimate Bar */}
+                                    <div 
+                                      className="w-6 bg-amber-500 hover:bg-amber-600 rounded-t-sm transition-all relative group flex items-end justify-center"
+                                      style={{ height: `${Math.max(estimateHeightPct, 2)}%` }}
+                                    >
+                                      {/* Tooltip */}
+                                      <div className="absolute bottom-full mb-1 bg-slate-800 text-white text-[9px] font-mono font-bold px-1.5 py-0.5 rounded shadow-sm opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-20 whitespace-nowrap">
+                                        Accepted Est: ${Math.round(d.estimate).toLocaleString('en-US')}
+                                      </div>
+                                    </div>
+                                  </div>
+
+                                  {/* X-Axis Category Label */}
+                                  <div className="absolute top-[205px] text-center w-full">
+                                    <span className="text-[10px] font-bold text-slate-600 block truncate px-1" title={d.category}>
+                                      {d.category}
+                                    </span>
+                                    <span className="text-[9px] font-mono text-slate-400 block">
+                                      {d.actual > d.budget ? (
+                                        <span className="text-red-500 font-bold">Over Budget</span>
+                                      ) : d.budget > 0 ? (
+                                        `${((d.actual / d.budget) * 100).toFixed(0)}% spent`
+                                      ) : (
+                                        'No budget'
+                                      )}
+                                    </span>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })()}
+                  </div>
+                </div>
+
+              </div>
+            )}
+
+          </main>
+
+          <footer className="bg-slate-900 text-slate-500 text-center py-6 text-[11px] border-t border-slate-800 mt-12">
+            <p>&copy; 2026 Houston Durgabari Society. All Rights Reserved. Built as central web portal extension.</p>
+          </footer>
+        </div>
+      );
+    }
+
+    const container = document.getElementById('root');
+    const root = ReactDOM.createRoot(container);
+    root.render(<App />);
+  </script>
+</body>
+</html>

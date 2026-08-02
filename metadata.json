@@ -1,0 +1,6 @@
+{
+  "name": "Puja Purchase Tracker",
+  "description": "Purchase request and approval tracking system for the Houston Durgabari Puja committee.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

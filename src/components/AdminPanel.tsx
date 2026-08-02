@@ -28,7 +28,7 @@ export default function AdminPanel({
   useRealAppsScript,
   setUseRealAppsScript
 }: AdminPanelProps) {
-  const [activeSubTab, setActiveSubTab] = useState<'inbox' | 'code-gs' | 'index-html' | 'guide'>('inbox');
+  const [activeSubTab, setActiveSubTab] = useState<'inbox' | 'code-gs' | 'index-html' | 'guide'>('guide');
   const [selectedEmail, setSelectedEmail] = useState<EmailNotification | null>(null);
   const [copiedGs, setCopiedGs] = useState(false);
   const [copiedHtml, setCopiedHtml] = useState(false);
@@ -124,6 +124,53 @@ export default function AdminPanel({
               <span>Setup Guide</span>
             </div>
           </button>
+        </div>
+      </div>
+
+      {/* Persistent Live Google Sheets Bridge Configuration (always visible across all sub-tabs) */}
+      <div className="px-6 pt-6">
+        <div className="border-2 border-amber-300 rounded-xl p-5 bg-amber-50/40 shadow-xs">
+          <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wide flex items-center gap-2 mb-3">
+            <Database className="h-4 w-4 text-amber-600" />
+            Live Google Sheets Bridge Configuration
+          </h4>
+          
+          <div className="space-y-4 text-xs">
+            <p className="text-slate-600 leading-relaxed">
+              By default, this web app runs in a fully functional local-sandbox mode utilizing a <strong>Google Sheets localStorage Simulator</strong>. You can connect it directly to your real live spreadsheet by deploying the script from the <strong>Code.gs</strong> tab and providing your Web App URL below!
+            </p>
+
+            <div className="flex items-center gap-5 mt-4 border-t border-amber-200/60 pt-3">
+              <label className="flex items-center gap-2 cursor-pointer group font-semibold text-slate-800">
+                <input
+                  type="checkbox"
+                  checked={useRealAppsScript}
+                  onChange={(e) => setUseRealAppsScript(e.target.checked)}
+                  className="h-4.5 w-4.5 text-amber-500 rounded border-slate-300 focus:ring-amber-500"
+                />
+                <span>Connect Live Google Sheet (Apps Script Integration)</span>
+              </label>
+            </div>
+
+            {useRealAppsScript && (
+              <div className="p-4 bg-white border border-slate-200 rounded-lg space-y-2 mt-2 animate-in slide-in-from-top-1">
+                <label className="block text-xs font-bold text-slate-700" htmlFor="script-url">
+                  Google Apps Script Deployed Web App URL
+                </label>
+                <input
+                  type="url"
+                  id="script-url"
+                  value={appsScriptUrl}
+                  onChange={(e) => setAppsScriptUrl(e.target.value)}
+                  placeholder="https://script.google.com/macros/s/AKfycb..._your_deployed_id_.../exec"
+                  className="w-full px-3 py-2 border border-slate-200 rounded-md focus:border-amber-500 focus:outline-hidden text-xs font-mono text-slate-800 bg-slate-50/50"
+                />
+                <p className="text-[10px] text-slate-400 font-medium">
+                  Ensure the Apps Script is deployed under 'Deploy as Web App' with 'Execute as: Me' and 'Who has access: Anyone'.
+                </p>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
@@ -320,51 +367,6 @@ export default function AdminPanel({
         {activeSubTab === 'guide' && (
           <div className="space-y-6 max-w-4xl">
             
-            {/* Live Bridge Config Section */}
-            <div className="border border-slate-200 rounded-xl p-5 bg-slate-50/60 shadow-2xs">
-              <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wide flex items-center gap-2 mb-3">
-                <Database className="h-4 w-4 text-slate-500" />
-                Live Google Sheets Bridge Configuration
-              </h4>
-              
-              <div className="space-y-4 text-xs">
-                <p className="text-slate-600 leading-relaxed">
-                  By default, this web app is running in a fully functional local-sandbox mode utilizing a <strong>Google Sheets localStorage Simulator</strong>. You can connect it directly to your real live spreadsheet by deploying the script below and providing the Web App URL here!
-                </p>
-
-                <div className="flex items-center gap-5 mt-4 border-t border-slate-100 pt-3">
-                  <label className="flex items-center gap-2 cursor-pointer group font-semibold text-slate-800">
-                    <input
-                      type="checkbox"
-                      checked={useRealAppsScript}
-                      onChange={(e) => setUseRealAppsScript(e.target.checked)}
-                      className="h-4.5 w-4.5 text-amber-500 rounded border-slate-300 focus:ring-amber-500"
-                    />
-                    <span>Connect Live Google Sheet (Apps Script Integration)</span>
-                  </label>
-                </div>
-
-                {useRealAppsScript && (
-                  <div className="p-4 bg-white border border-slate-200 rounded-lg space-y-2 mt-2 animate-in slide-in-from-top-1">
-                    <label className="block text-xs font-bold text-slate-700" htmlFor="script-url">
-                      Google Apps Script Deployed Web App URL
-                    </label>
-                    <input
-                      type="url"
-                      id="script-url"
-                      value={appsScriptUrl}
-                      onChange={(e) => setAppsScriptUrl(e.target.value)}
-                      placeholder="https://script.google.com/macros/s/AKfycb..._your_deployed_id_.../exec"
-                      className="w-full px-3 py-2 border border-slate-200 rounded-md focus:border-amber-500 focus:outline-hidden text-xs font-mono text-slate-800 bg-slate-50/50"
-                    />
-                    <p className="text-[10px] text-slate-400 font-medium">
-                      Ensure the Apps Script is deployed under 'Deploy as Web App' with 'Execute as: Me' and 'Who has access: Anyone'.
-                    </p>
-                  </div>
-                )}
-              </div>
-            </div>
-
             {/* General step-by-step guidelines */}
             <div className="space-y-4">
               <h4 className="text-sm font-semibold text-slate-900">How to Setup Google Sheets & Deploy:</h4>

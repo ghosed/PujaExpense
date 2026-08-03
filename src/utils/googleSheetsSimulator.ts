@@ -11,6 +11,16 @@ const DEFAULT_LOOKUP: LookUpData = {
     "Priest Dakshina & Travel",
     "Security & Facilities",
     "Printing & Stationery",
+    "Puja Samagri & Rituals",
+    "Hall Rental & Cleaning",
+    "Logistics & Transport",
+    "PR & Media Marketing",
+    "Medical & First Aid",
+    "Souvenir & Magazine",
+    "Idol Immersion / Bisharjan",
+    "Youth & Sports Activities",
+    "Audio Visual & Photography",
+    "Emergency Contingency",
     "Miscellaneous"
   ],
   statuses: ["Estimate", "Actual"],
@@ -49,6 +59,16 @@ const DEFAULT_LOOKUP: LookUpData = {
     "Priest Dakshina & Travel": ["Priest Dakshina", "Priest Travel reimbursement"],
     "Security & Facilities": ["Police guards", "Cleaning service", "Waste disposal"],
     "Printing & Stationery": ["Puja flyers", "Banners", "Receipt books"],
+    "Puja Samagri & Rituals": ["Havan samagri", "Ganga jal", "Camphor & Incense", "Brass lamps"],
+    "Hall Rental & Cleaning": ["Main auditorium", "Kitchen hire", "Sanitation supplies"],
+    "Logistics & Transport": ["Truck rental", "Idol transport", "Volunteer fuel"],
+    "PR & Media Marketing": ["Social media ads", "Newspaper notice", "Brochures"],
+    "Medical & First Aid": ["First aid station", "Doctor honorarium", "Emergency kit"],
+    "Souvenir & Magazine": ["Magazine print", "Editorial costs", "Sponsor plaques"],
+    "Idol Immersion / Bisharjan": ["Boat/Barge rental", "Crane hire", "Immersion fee"],
+    "Youth & Sports Activities": ["Trophies", "Sports gear", "Children prizes"],
+    "Audio Visual & Photography": ["Live stream crew", "Photographer fee", "LED screen rental"],
+    "Emergency Contingency": ["Reserve fund", "Unforeseen repairs"],
     "Miscellaneous": ["General supplies", "Emergency cash"]
   }
 };
@@ -63,6 +83,16 @@ const DEFAULT_BUDGETS: BudgetItem[] = [
   { category: "Priest Dakshina & Travel", budget: 3500, spent: 0 },
   { category: "Security & Facilities", budget: 5000, spent: 0 },
   { category: "Printing & Stationery", budget: 1500, spent: 0 },
+  { category: "Puja Samagri & Rituals", budget: 2500, spent: 0 },
+  { category: "Hall Rental & Cleaning", budget: 4500, spent: 0 },
+  { category: "Logistics & Transport", budget: 2000, spent: 0 },
+  { category: "PR & Media Marketing", budget: 1800, spent: 0 },
+  { category: "Medical & First Aid", budget: 1000, spent: 0 },
+  { category: "Souvenir & Magazine", budget: 3000, spent: 0 },
+  { category: "Idol Immersion / Bisharjan", budget: 2500, spent: 0 },
+  { category: "Youth & Sports Activities", budget: 1500, spent: 0 },
+  { category: "Audio Visual & Photography", budget: 3500, spent: 0 },
+  { category: "Emergency Contingency", budget: 3000, spent: 0 },
   { category: "Miscellaneous", budget: 2500, spent: 0 }
 ];
 
@@ -207,6 +237,54 @@ export class GoogleSheetsSimulator {
     localStorage.setItem('puja_api_config', JSON.stringify({ useRealAppsScript, appsScriptUrl }));
   }
 
+  // Fetch live spreadsheet data (Lookups, Budgets, Items, RBAC) from deployed Google Apps Script URL
+  static async fetchAndSyncLiveSheet(appsScriptUrl: string): Promise<{ success: boolean; message: string; data?: any }> {
+    if (!appsScriptUrl || !appsScriptUrl.trim()) {
+      return { success: false, message: "Please provide a valid Google Apps Script Web App URL." };
+    }
+    try {
+      const separator = appsScriptUrl.includes('?') ? '&' : '?';
+      const fetchUrl = `${appsScriptUrl.trim()}${separator}action=getData`;
+      const response = await fetch(fetchUrl, {
+        method: 'GET',
+        headers: {
+          'Accept': 'application/json'
+        }
+      });
+      const resJson = await response.json();
+      if (resJson && resJson.success && resJson.data) {
+        const { lookups, items, budgets, rbac } = resJson.data;
+        if (lookups && lookups.categories && lookups.categories.length > 0) {
+          localStorage.setItem('puja_sheets_lookup', JSON.stringify(lookups));
+        }
+        if (items && Array.isArray(items)) {
+          localStorage.setItem('puja_sheets_items', JSON.stringify(items));
+        }
+        if (budgets && Array.isArray(budgets)) {
+          localStorage.setItem('puja_sheets_budgets', JSON.stringify(budgets));
+        }
+        if (rbac && Array.isArray(rbac)) {
+          localStorage.setItem('puja_sheets_rbac', JSON.stringify(rbac));
+        }
+        return {
+          success: true,
+          message: `Successfully synced! Loaded ${lookups?.categories?.length || 0} Expense Categories and ${items?.length || 0} purchase requests from your Google Sheet.`,
+          data: resJson.data
+        };
+      } else {
+        return {
+          success: false,
+          message: resJson?.message || "Failed to parse data from your Apps Script URL. Ensure you deployed the latest Code.gs script as Web App with 'Anyone' access."
+        };
+      }
+    } catch (err: any) {
+      return {
+        success: false,
+        message: `Network or CORS error connecting to Google Sheet: ${err.message || err}. Ensure your Web App is deployed with 'Who has access: Anyone'.`
+      };
+    }
+  }
+
   // Get Items
   static getItems(): PurchaseItem[] {
     this.initialize();
@@ -223,6 +301,18 @@ export class GoogleSheetsSimulator {
     this.initialize();
     const data = JSON.parse(localStorage.getItem('puja_sheets_lookup') || '{"categories":[],"statuses":[],"payStatuses":[],"purchasers":[],"pujas":[],"payTos":[]}');
     let updated = false;
+
+    // Ensure all default categories are present in localStorage if older version had fewer
+    if (!data.categories || data.categories.length < DEFAULT_LOOKUP.categories.length) {
+      const existing = new Set(data.categories || []);
+      DEFAULT_LOOKUP.categories.forEach(cat => {
+        if (!existing.has(cat)) {
+          (data.categories = data.categories || []).push(cat);
+          updated = true;
+        }
+      });
+    }
+
     if (!data.pujas || data.pujas.length === 0) {
       data.pujas = DEFAULT_LOOKUP.pujas;
       updated = true;
@@ -234,6 +324,14 @@ export class GoogleSheetsSimulator {
     if (!data.catSubcats) {
       data.catSubcats = DEFAULT_LOOKUP.catSubcats;
       updated = true;
+    } else {
+      // Merge missing subcategories
+      Object.keys(DEFAULT_LOOKUP.catSubcats).forEach(key => {
+        if (!data.catSubcats[key]) {
+          data.catSubcats[key] = DEFAULT_LOOKUP.catSubcats[key];
+          updated = true;
+        }
+      });
     }
     if (!data.payModes || data.payModes.length === 0) {
       data.payModes = DEFAULT_LOOKUP.payModes;
@@ -243,6 +341,28 @@ export class GoogleSheetsSimulator {
       localStorage.setItem('puja_sheets_lookup', JSON.stringify(data));
     }
     return data;
+  }
+
+  // Add a new custom category dynamically
+  static addCustomCategory(newCategory: string): { success: boolean; message: string } {
+    if (!newCategory || !newCategory.trim()) {
+      return { success: false, message: "Category name cannot be empty." };
+    }
+    const clean = newCategory.trim();
+    const lookup = this.getLookup();
+    if (lookup.categories.includes(clean)) {
+      return { success: false, message: "Category already exists." };
+    }
+    lookup.categories.push(clean);
+    lookup.catSubcats[clean] = ["General"];
+    localStorage.setItem('puja_sheets_lookup', JSON.stringify(lookup));
+
+    const budgets = this.getBudgets();
+    if (!budgets.some(b => b.category === clean)) {
+      budgets.push({ category: clean, budget: 1000, spent: 0 });
+      this.saveBudgets(budgets);
+    }
+    return { success: true, message: `Added custom category: ${clean}` };
   }
 
   // Get Budgets

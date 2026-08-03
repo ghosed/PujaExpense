@@ -15,6 +15,7 @@ interface AdminPanelProps {
   setAppsScriptUrl: (url: string) => void;
   useRealAppsScript: boolean;
   setUseRealAppsScript: (val: boolean) => void;
+  onSyncLiveSheet: () => Promise<{ success: boolean; message: string }>;
 }
 
 export default function AdminPanel({
@@ -26,12 +27,15 @@ export default function AdminPanel({
   appsScriptUrl,
   setAppsScriptUrl,
   useRealAppsScript,
-  setUseRealAppsScript
+  setUseRealAppsScript,
+  onSyncLiveSheet
 }: AdminPanelProps) {
   const [activeSubTab, setActiveSubTab] = useState<'inbox' | 'code-gs' | 'index-html' | 'guide'>('guide');
   const [selectedEmail, setSelectedEmail] = useState<EmailNotification | null>(null);
   const [copiedGs, setCopiedGs] = useState(false);
   const [copiedHtml, setCopiedHtml] = useState(false);
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [syncStatus, setSyncStatus] = useState<{ success?: boolean; message?: string } | null>(null);
 
   // Set default selected email if there is one on load
   React.useEffect(() => {
@@ -153,21 +157,67 @@ export default function AdminPanel({
             </div>
 
             {useRealAppsScript && (
-              <div className="p-4 bg-white border border-slate-200 rounded-lg space-y-2 mt-2 animate-in slide-in-from-top-1">
-                <label className="block text-xs font-bold text-slate-700" htmlFor="script-url">
-                  Google Apps Script Deployed Web App URL
-                </label>
-                <input
-                  type="url"
-                  id="script-url"
-                  value={appsScriptUrl}
-                  onChange={(e) => setAppsScriptUrl(e.target.value)}
-                  placeholder="https://script.google.com/macros/s/AKfycb..._your_deployed_id_.../exec"
-                  className="w-full px-3 py-2 border border-slate-200 rounded-md focus:border-amber-500 focus:outline-hidden text-xs font-mono text-slate-800 bg-slate-50/50"
-                />
-                <p className="text-[10px] text-slate-400 font-medium">
-                  Ensure the Apps Script is deployed under 'Deploy as Web App' with 'Execute as: Me' and 'Who has access: Anyone'.
-                </p>
+              <div className="p-4 bg-white border border-slate-200 rounded-lg space-y-3 mt-2 animate-in slide-in-from-top-1">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1" htmlFor="script-url">
+                    Google Apps Script Deployed Web App URL
+                  </label>
+                  <input
+                    type="url"
+                    id="script-url"
+                    value={appsScriptUrl}
+                    onChange={(e) => setAppsScriptUrl(e.target.value)}
+                    placeholder="https://script.google.com/macros/s/AKfycb..._your_deployed_id_.../exec"
+                    className="w-full px-3 py-2 border border-slate-200 rounded-md focus:border-amber-500 focus:outline-hidden text-xs font-mono text-slate-800 bg-slate-50/50"
+                  />
+                  <p className="text-[10px] text-slate-400 font-medium mt-1">
+                    Ensure the Apps Script is deployed under 'Deploy as Web App' with 'Execute as: Me' and 'Who has access: Anyone'.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setIsSyncing(true);
+                      setSyncStatus(null);
+                      try {
+                        const result = await onSyncLiveSheet();
+                        setSyncStatus(result);
+                      } catch (e: any) {
+                        setSyncStatus({ success: false, message: e.message || 'Error syncing data.' });
+                      } finally {
+                        setIsSyncing(false);
+                      }
+                    }}
+                    disabled={isSyncing || !appsScriptUrl.trim()}
+                    className="px-4 py-2 bg-amber-600 hover:bg-amber-700 disabled:bg-slate-300 text-white font-semibold rounded-lg text-xs flex items-center gap-2 shadow-xs transition-all active:scale-95 cursor-pointer"
+                  >
+                    <RefreshCw className={`h-4 w-4 ${isSyncing ? 'animate-spin' : ''}`} />
+                    <span>{isSyncing ? 'Syncing with Google Sheet...' : 'Save & Sync Live Spreadsheet Data'}</span>
+                  </button>
+                  <span className="text-[11px] text-slate-500">
+                    Click to import all Expense Categories, Budgets, and Items from your Google Sheet.
+                  </span>
+                </div>
+
+                {syncStatus && (
+                  <div className={`p-3 rounded-lg text-xs font-medium flex items-start gap-2 ${
+                    syncStatus.success 
+                      ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' 
+                      : 'bg-amber-50 text-amber-800 border border-amber-200'
+                  }`}>
+                    <Info className="h-4 w-4 shrink-0 mt-0.5" />
+                    <div>
+                      <div>{syncStatus.message}</div>
+                      {!syncStatus.success && (
+                        <div className="text-[10px] mt-1 text-amber-700">
+                          Tip: Ensure you deployed the latest <code>Code.gs</code> as a New Version in Google Apps Script.
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </div>

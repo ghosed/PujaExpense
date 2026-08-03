@@ -24,6 +24,15 @@ function getSpreadsheet() {
 function doGet(e) {
   var ss = getSpreadsheet();
   
+  // API endpoint for external web apps (like Netlify/AI Studio) to fetch real live spreadsheet data!
+  if (e && e.parameter && (e.parameter.api === 'getItemsData' || e.parameter.action === 'getData')) {
+    var data = getItemsData();
+    return ContentService.createTextOutput(JSON.stringify({
+      success: true,
+      data: data
+    })).setMimeType(ContentService.MimeType.JSON);
+  }
+
   // Handle direct quick action approval parameters from Chairman Email
   if (e && e.parameter && e.parameter.action && e.parameter.id) {
     var action = e.parameter.action;
@@ -770,5 +779,37 @@ function verifyOTP(email, enteredOtp) {
     return { success: true, email: cleanEmail };
   } catch (err) {
     return { success: false, message: "Verification error: " + err.toString() };
+  }
+}
+
+/**
+ * Handles POST requests from external web apps (Netlify, AI Studio, etc.)
+ */
+function doPost(e) {
+  try {
+    var payload = JSON.parse(e.postData.contents);
+    var action = payload.action;
+    var data = payload.data;
+    
+    if (action === 'submit' && data) {
+      var res = addPurchaseRequest(data);
+      return ContentService.createTextOutput(JSON.stringify({
+        success: true,
+        result: res
+      })).setMimeType(ContentService.MimeType.JSON);
+    } else if (action === 'updateStatus' && payload.id && payload.status) {
+      var resStatus = updatePaymentStatus(payload.id, payload.status);
+      return ContentService.createTextOutput(JSON.stringify(resStatus)).setMimeType(ContentService.MimeType.JSON);
+    }
+    
+    return ContentService.createTextOutput(JSON.stringify({
+      success: false,
+      message: "Unknown action"
+    })).setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService.createTextOutput(JSON.stringify({
+      success: false,
+      message: err.toString()
+    })).setMimeType(ContentService.MimeType.JSON);
   }
 }

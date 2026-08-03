@@ -63,6 +63,17 @@ export default function App() {
     // Load data
     refreshData();
 
+    // Automatically sync latest lookups and items from live Google Sheet if connected
+    if (apiConfig.useRealAppsScript && apiConfig.appsScriptUrl) {
+      GoogleSheetsSimulator.fetchAndSyncLiveSheet(apiConfig.appsScriptUrl)
+        .then((res) => {
+          if (res.success) {
+            refreshData();
+          }
+        })
+        .catch(() => {});
+    }
+
     // Check for Chairman quick email actions in URL query parameters
     const urlParams = new URLSearchParams(window.location.search);
     const actionParam = urlParams.get('action');
@@ -118,6 +129,15 @@ export default function App() {
     setBudgets(GoogleSheetsSimulator.getBudgets());
     setRbacList(GoogleSheetsSimulator.getRBAC());
     setEmails(GoogleSheetsSimulator.getEmails());
+  };
+
+  // Manual sync trigger from AdminPanel
+  const handleSyncLiveSheet = async () => {
+    const res = await GoogleSheetsSimulator.fetchAndSyncLiveSheet(appsScriptUrl);
+    if (res.success) {
+      refreshData();
+    }
+    return { success: res.success, message: res.message };
   };
 
   // Submit request trigger (FormData)
@@ -293,6 +313,7 @@ export default function App() {
             setAppsScriptUrl={setAppsScriptUrl}
             useRealAppsScript={useRealAppsScript}
             setUseRealAppsScript={setUseRealAppsScript}
+            onSyncLiveSheet={handleSyncLiveSheet}
           />
         )}
 

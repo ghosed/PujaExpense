@@ -98,6 +98,19 @@ export default function App() {
     GoogleSheetsSimulator.saveApiConfig(useRealAppsScript, appsScriptUrl);
   }, [useRealAppsScript, appsScriptUrl]);
 
+  // Check if active user is Netlify project team owner ('ghosed')
+  const isProjectOwner = Boolean(
+    (simulatedEmail && simulatedEmail.toLowerCase().includes('ghosed')) ||
+    (userContext?.email && userContext.email.toLowerCase().includes('ghosed'))
+  );
+
+  // Auto-redirect away from developer tab if not project owner
+  useEffect(() => {
+    if (currentTab === 'developer' && !isProjectOwner) {
+      setCurrentTab('input');
+    }
+  }, [currentTab, isProjectOwner]);
+
   // Refreshes data state from localStorage
   const refreshData = () => {
     setItems(GoogleSheetsSimulator.getItems());
@@ -268,8 +281,8 @@ export default function App() {
           />
         )}
 
-        {/* Developer Sandbox Tab */}
-        {currentTab === 'developer' && (
+        {/* Developer Sandbox Tab - Restricted to project team owner ('ghosed') */}
+        {currentTab === 'developer' && isProjectOwner && (
           <AdminPanel 
             emails={emails}
             onClearEmails={handleClearEmails}

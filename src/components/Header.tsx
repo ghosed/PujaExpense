@@ -21,6 +21,12 @@ export default function Header({
 }: HeaderProps) {
   const [showIdentityMenu, setShowIdentityMenu] = React.useState(false);
 
+  // Check if current active/simulated user is the Netlify project team owner ('ghosed')
+  const isProjectOwner = Boolean(
+    (simulatedEmail && simulatedEmail.toLowerCase().includes('ghosed')) ||
+    (userContext?.email && userContext.email.toLowerCase().includes('ghosed'))
+  );
+
   // Quick preset emails for the simulation menu
   const presets = [
     { label: 'Chairman (Full Admin)', email: 'ghosedhdbs@gmail.com', role: 'Chairman' },
@@ -106,6 +112,11 @@ export default function Header({
                           onClick={() => {
                             setSimulatedEmail(preset.email);
                             setShowIdentityMenu(false);
+                            const isNewOwner = preset.email.toLowerCase().includes('ghosed');
+                            // If switching away from owner while on developer tab, reset tab
+                            if (!isNewOwner && currentTab === 'developer') {
+                              setCurrentTab('input');
+                            }
                             // If switching to general/logout, force tab back to input
                             if (preset.role === 'General' || preset.role === 'None') {
                               setCurrentTab('input');
@@ -181,17 +192,24 @@ export default function Header({
             </button>
           )}
 
-          <button
-            onClick={() => setCurrentTab('developer')}
-            className={`px-4 py-2 text-sm font-semibold rounded-lg transition-all duration-150 active:scale-95 ${
-              currentTab === 'developer'
-                ? 'bg-slate-900 text-white shadow-sm'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-            }`}
-            id="tab-developer-tools"
-          >
-            Apps Script & Sandbox
-          </button>
+          {/* Apps Script & Sandbox Tab - Restricted to Netlify project team owner ('ghosed') */}
+          {isProjectOwner && (
+            <button
+              onClick={() => setCurrentTab('developer')}
+              className={`px-4 py-2 text-sm font-semibold rounded-lg transition-all duration-150 active:scale-95 flex items-center gap-1.5 ${
+                currentTab === 'developer'
+                  ? 'bg-slate-900 text-white shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+              }`}
+              id="tab-developer-tools"
+            >
+              <Shield className="h-4 w-4 text-purple-500" />
+              Apps Script & Sandbox
+              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-sm bg-purple-600 text-white leading-none scale-90">
+                Owner
+              </span>
+            </button>
+          )}
         </div>
 
       </div>

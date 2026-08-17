@@ -1531,7 +1531,7 @@ export default function FormTab({ lookups, onSubmit, defaultRequesterEmail }: Fo
                       } rounded-lg focus:outline-hidden transition-all text-slate-800 font-medium`}
                     >
                       <option value="">-- Select Payment Mode --</option>
-                      {(lookups.payModes || ["Zelle", "Check", "Cash", "Bank Transfer", "Other"]).map((mode) => (
+                      {(lookups.payModes || ["Zelle", "Check", "Cash", "Bank Transfer", "HDBS Autopay (No Manual Payment Reqd.)", "Other"]).map((mode) => (
                         <option key={mode} value={mode}>
                           {mode}
                         </option>

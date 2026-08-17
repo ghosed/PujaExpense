@@ -446,11 +446,14 @@ function sendAlertEmails(id, date, data, docUrl) {
     '<p>Your ' + reqTypeLower + ' request has been recorded and is currently in queue for approval. Details are below:</p>' +
     '<table style="width: 100%; border-collapse: collapse; margin: 15px 0;">' +
       '<tr style="background: #f8fafc;"><td style="padding: 8px; font-weight: bold; width: 35%;">Item ID:</td><td style="padding: 8px; font-family: monospace;">#' + id + '</td></tr>' +
-      '<tr><td style="padding: 8px; font-weight: bold;">Category:</td><td style="padding: 8px;">' + data.category + '</td></tr>' +
-      '<tr style="background: #f8fafc;"><td style="padding: 8px; font-weight: bold;">Description:</td><td style="padding: 8px;">' + data.description + '</td></tr>' +
-      '<tr><td style="padding: 8px; font-weight: bold;">Amount:</td><td style="padding: 8px; color: #b45309; font-weight: bold;">$' + data.amount.toFixed(2) + ' USD</td></tr>' +
-      '<tr style="background: #f8fafc;"><td style="padding: 8px; font-weight: bold;">Status Type:</td><td style="padding: 8px;">' + data.status + '</td></tr>' +
-      '<tr><td style="padding: 8px; font-weight: bold;">Purchaser:</td><td style="padding: 8px;">' + data.purchaser + '</td></tr>' +
+      '<tr><td style="padding: 8px; font-weight: bold;">Category:</td><td style="padding: 8px;">' + (data.category || '') + '</td></tr>' +
+      '<tr style="background: #f8fafc;"><td style="padding: 8px; font-weight: bold;">Sub Category:</td><td style="padding: 8px;">' + (data.subCategory || '') + '</td></tr>' +
+      '<tr><td style="padding: 8px; font-weight: bold;">Associated Puja:</td><td style="padding: 8px;">' + (data.puja || 'General') + '</td></tr>' +
+      (data.payTo ? '<tr style="background: #f8fafc;"><td style="padding: 8px; font-weight: bold;">Pay To:</td><td style="padding: 8px;">' + data.payTo + '</td></tr>' : '') +
+      '<tr><td style="padding: 8px; font-weight: bold;">Description:</td><td style="padding: 8px;">' + data.description + '</td></tr>' +
+      '<tr style="background: #f8fafc;"><td style="padding: 8px; font-weight: bold;">Amount:</td><td style="padding: 8px; color: #b45309; font-weight: bold;">$' + data.amount.toFixed(2) + ' USD</td></tr>' +
+      '<tr><td style="padding: 8px; font-weight: bold;">Status Type:</td><td style="padding: 8px;">' + data.status + '</td></tr>' +
+      '<tr style="background: #f8fafc;"><td style="padding: 8px; font-weight: bold;">Purchaser:</td><td style="padding: 8px;">' + data.purchaser + '</td></tr>' +
       documentRowHtml +
     '</table>' +
     '<p style="color: #64748b; font-size: 13px;">This is an automated confirmation. You will receive an email once the decision is processed.</p>' +
@@ -471,9 +474,13 @@ function sendAlertEmails(id, date, data, docUrl) {
       '<p>A member of your sub-committee, <strong>' + data.requester + '</strong> (' + data.reqEmail + '), has submitted a ' + reqTypeLower + ' request for your tracking awareness.</p>' +
       '<table style="width: 100%; border-collapse: collapse; margin: 15px 0;">' +
         '<tr style="background: #f8fafc;"><td style="padding: 8px; font-weight: bold; width: 35%;">Item ID:</td><td style="padding: 8px; font-family: monospace;">#' + id + '</td></tr>' +
-        '<tr><td style="padding: 8px; font-weight: bold;">Category:</td><td style="padding: 8px;">' + data.category + '</td></tr>' +
-        '<tr style="background: #f8fafc;"><td style="padding: 8px; font-weight: bold;">Description:</td><td style="padding: 8px;">' + data.description + '</td></tr>' +
-        '<tr><td style="padding: 8px; font-weight: bold;">Amount:</td><td style="padding: 8px; color: #b45309; font-weight: bold;">$' + data.amount.toFixed(2) + ' USD</td></tr>' +
+        '<tr><td style="padding: 8px; font-weight: bold;">Category:</td><td style="padding: 8px;">' + (data.category || '') + '</td></tr>' +
+        '<tr style="background: #f8fafc;"><td style="padding: 8px; font-weight: bold;">Sub Category:</td><td style="padding: 8px;">' + (data.subCategory || '') + '</td></tr>' +
+        '<tr><td style="padding: 8px; font-weight: bold;">Associated Puja:</td><td style="padding: 8px;">' + (data.puja || 'General') + '</td></tr>' +
+        (data.payTo ? '<tr style="background: #f8fafc;"><td style="padding: 8px; font-weight: bold;">Pay To:</td><td style="padding: 8px;">' + data.payTo + '</td></tr>' : '') +
+        '<tr><td style="padding: 8px; font-weight: bold;">Description:</td><td style="padding: 8px;">' + data.description + '</td></tr>' +
+        '<tr style="background: #f8fafc;"><td style="padding: 8px; font-weight: bold;">Amount:</td><td style="padding: 8px; color: #b45309; font-weight: bold;">$' + data.amount.toFixed(2) + ' USD</td></tr>' +
+        '<tr><td style="padding: 8px; font-weight: bold;">Purchaser:</td><td style="padding: 8px;">' + data.purchaser + '</td></tr>' +
       '</table>' +
       '<p>No action is required from you. The executive board will review this request shortly.</p>' +
       '</div>';
@@ -493,12 +500,15 @@ function sendAlertEmails(id, date, data, docUrl) {
     overTenPercentWarning +
     '<table style="width: 100%; border-collapse: collapse; margin: 15px 0;">' +
       '<tr style="background: #f8fafc;"><td style="padding: 8px; font-weight: bold; width: 35%;">Item ID:</td><td style="padding: 8px; font-family: monospace;">#' + id + '</td></tr>' +
-      '<tr><td style="padding: 8px; font-weight: bold;">Requester:</td><td style="padding: 8px;">' + data.requester + ' (' + data.reqEmail + ')</td></tr>' +
-      '<tr style="background: #f8fafc;"><td style="padding: 8px; font-weight: bold;">Category:</td><td style="padding: 8px;">' + data.category + '</td></tr>' +
-      '<tr><td style="padding: 8px; font-weight: bold;">Description:</td><td style="padding: 8px;">' + data.description + '</td></tr>' +
-      '<tr style="background: #f8fafc;"><td style="padding: 8px; font-weight: bold;">Amount:</td><td style="padding: 8px; color: #b45309; font-weight: bold;">$' + data.amount.toFixed(2) + ' USD</td></tr>' +
-      '<tr><td style="padding: 8px; font-weight: bold;">Purchaser:</td><td style="padding: 8px;">' + data.purchaser + '</td></tr>' +
-      '<tr style="background: #f8fafc;"><td style="padding: 8px; font-weight: bold;">Type:</td><td style="padding: 8px;">' + data.status + '</td></tr>' +
+      '<tr><td style="padding: 8px; font-weight: bold;">Requester:</td><td style="padding: 8px;">' + data.requester + ' (' + data.reqEmail + ')' + (data.reqPhone ? ' / ' + data.reqPhone : '') + '</td></tr>' +
+      '<tr style="background: #f8fafc;"><td style="padding: 8px; font-weight: bold;">Category:</td><td style="padding: 8px;">' + (data.category || '') + '</td></tr>' +
+      '<tr><td style="padding: 8px; font-weight: bold;">Sub Category:</td><td style="padding: 8px;">' + (data.subCategory || '') + '</td></tr>' +
+      '<tr style="background: #f8fafc;"><td style="padding: 8px; font-weight: bold;">Associated Puja:</td><td style="padding: 8px;">' + (data.puja || 'General') + '</td></tr>' +
+      (data.payTo ? '<tr><td style="padding: 8px; font-weight: bold;">Pay To:</td><td style="padding: 8px;">' + data.payTo + '</td></tr>' : '') +
+      '<tr style="background: #f8fafc;"><td style="padding: 8px; font-weight: bold;">Description:</td><td style="padding: 8px;">' + data.description + '</td></tr>' +
+      '<tr><td style="padding: 8px; font-weight: bold;">Amount:</td><td style="padding: 8px; color: #b45309; font-weight: bold;">$' + data.amount.toFixed(2) + ' USD</td></tr>' +
+      '<tr style="background: #f8fafc;"><td style="padding: 8px; font-weight: bold;">Purchaser:</td><td style="padding: 8px;">' + data.purchaser + '</td></tr>' +
+      '<tr><td style="padding: 8px; font-weight: bold;">Type:</td><td style="padding: 8px;">' + data.status + '</td></tr>' +
       documentRowHtml +
     '</table>' +
     '<p>This has been recorded in the central ledger sheets as read-only record.</p>' +
@@ -522,8 +532,11 @@ function sendAlertEmails(id, date, data, docUrl) {
     '<p>A new ' + reqTypeLower + ' request has been submitted and awaits your executive decision:</p>' +
     overTenPercentWarning +
     '<div style="background: #fffbeb; border-left: 4px solid #f59e0b; padding: 12px; margin: 15px 0;">' +
-      '<strong>Requester:</strong> ' + data.requester + ' (' + data.reqEmail + ')<br/>' +
-      '<strong>Category:</strong> ' + data.category + '<br/>' +
+      '<strong>Requester:</strong> ' + data.requester + ' (' + data.reqEmail + (data.reqPhone ? ', Phone: ' + data.reqPhone : '') + ')<br/>' +
+      '<strong>Associated Puja:</strong> ' + (data.puja || 'General') + '<br/>' +
+      '<strong>Category:</strong> ' + (data.category || '') + '<br/>' +
+      '<strong>Sub Category:</strong> ' + (data.subCategory || '') + '<br/>' +
+      (data.payTo ? '<strong>Pay To:</strong> ' + data.payTo + '<br/>' : '') +
       '<strong>Amount:</strong> <span style="font-size: 18px; color: #b45309; font-weight: bold;">$' + data.amount.toFixed(2) + ' USD</span><br/>' +
       '<strong>Description:</strong> ' + data.description + '<br/>' +
       '<strong>Purchaser:</strong> ' + data.purchaser + ' (' + data.status + ')' +
@@ -584,7 +597,8 @@ function updatePaymentStatus(id, newStatus) {
 
       var requesterEmail = targetRowData[3];
       var requesterName = targetRowData[2];
-      var category = targetRowData[6];
+      var category = targetRowData[6] || "";
+      var subCategory = targetRowData.length > 15 ? (targetRowData[15] || "") : "";
       var description = targetRowData[7];
       var amount = parseFloat(targetRowData[8]) || 0;
       var teamLeadEmail = targetRowData[5];
@@ -600,6 +614,7 @@ function updatePaymentStatus(id, newStatus) {
         '<p>Your ' + reqTypeLower + ' request with ID <strong>#' + id + '</strong> has been <strong>' + statusText.toLowerCase() + '</strong> by the Puja committee executive board.</p>' +
         '<div style="border-left: 4px solid ' + color + '; padding: 12px; margin: 15px 0; background-color: #f8fafc;">' +
           '<strong>Category:</strong> ' + category + '<br/>' +
+          '<strong>Sub Category:</strong> ' + subCategory + '<br/>' +
           '<strong>Amount:</strong> $' + amount.toFixed(2) + ' USD<br/>' +
           '<strong>Description:</strong> ' + description + '<br/>' +
           '<strong>Decision Status:</strong> <span style="font-weight: bold; color: ' + color + ';">' + statusText + '</span>' +
@@ -640,6 +655,8 @@ function updatePaymentStatus(id, newStatus) {
 
         var payMode = targetRowData.length > 18 ? (targetRowData[18] || "Selected Payment Mode") : "Selected Payment Mode";
         var zelleId = targetRowData.length > 19 ? (targetRowData[19] || "") : "";
+        var reqPhone = targetRowData.length > 14 && targetRowData[14] ? targetRowData[14] : "";
+        var payTo = targetRowData.length > 17 && targetRowData[17] ? targetRowData[17] : "";
         var payModeLower = payMode.toLowerCase();
         var payDetailLine = '';
         if (payModeLower === 'zelle' && zelleId) {
@@ -656,10 +673,12 @@ function updatePaymentStatus(id, newStatus) {
           '<p>Dear Durgabari Treasurer,<br/>The subject Payment Request is approved for payment by the Puja Committee and to make payment as per details below.</p>' +
           '<div style="border-left: 4px solid #10b981; padding: 12px; margin: 15px 0; background-color: #f8fafc;">' +
             '<strong>Item ID:</strong> #' + id + '<br/>' +
-            '<strong>Requester:</strong> ' + requesterName + ' (' + requesterEmail + ')<br/>' +
+            '<strong>Requester:</strong> ' + requesterName + ' (' + requesterEmail + (reqPhone ? ', Phone: ' + reqPhone : '') + ')<br/>' +
             '<strong>Category:</strong> ' + category + '<br/>' +
+            '<strong>Sub Category:</strong> ' + subCategory + '<br/>' +
             '<strong>Amount:</strong> $' + amount.toFixed(2) + ' USD<br/>' +
             '<strong>Description:</strong> ' + description + '<br/>' +
+            (payTo ? '<strong>Pay To:</strong> ' + payTo + '<br/>' : '') +
             '<strong>Payment Mode:</strong> ' + payMode + '<br/>' +
             payDetailLine +
             '<strong>Status:</strong> Approved / Actual Payment' +

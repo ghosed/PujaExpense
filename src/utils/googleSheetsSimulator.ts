@@ -49,7 +49,7 @@ const DEFAULT_LOOKUP: LookUpData = {
     "Volunteer Petty Cash Panel",
     "Durgabari General Treasurer"
   ],
-  payModes: ["Zelle", "Check", "Cash", "Bank Transfer", "Other"],
+  payModes: ["Zelle", "Check", "Cash", "Bank Transfer", "HDBS Autopay (No Manual Payment Reqd.)", "Other"],
   catSubcats: {
     "Prasad & Bhog": ["Fruits", "Sweets", "Grocery items", "Disposables"],
     "Deity Decorations": ["Flowers", "Saree/Dhoti", "Ornaments", "Deity Crowns"],
@@ -336,6 +336,14 @@ export class GoogleSheetsSimulator {
     if (!data.payModes || data.payModes.length === 0) {
       data.payModes = DEFAULT_LOOKUP.payModes;
       updated = true;
+    } else {
+      const existingModes = new Set(data.payModes || []);
+      DEFAULT_LOOKUP.payModes.forEach(mode => {
+        if (!existingModes.has(mode)) {
+          data.payModes.push(mode);
+          updated = true;
+        }
+      });
     }
     if (updated) {
       localStorage.setItem('puja_sheets_lookup', JSON.stringify(data));
@@ -523,15 +531,16 @@ export class GoogleSheetsSimulator {
         <p>Your ${reqTypeLower} request has been recorded and is currently in queue for approval. Details are below:</p>
         <table style="width: 100%; border-collapse: collapse; margin: 15px 0;">
           <tr style="background: #f8fafc;"><td style="padding: 8px; font-weight: bold; width: 35%;">Item ID:</td><td style="padding: 8px; font-family: monospace;">#${newItem.id}</td></tr>
-          <tr><td style="padding: 8px; font-weight: bold;">Category:</td><td style="padding: 8px;">${newItem.category}${newItem.subCategory ? ` / ${newItem.subCategory}` : ''}</td></tr>
-          <tr style="background: #f8fafc;"><td style="padding: 8px; font-weight: bold; Associated Puja:</td><td style="padding: 8px;">${newItem.puja || 'General'}</td></tr>
-          ${newItem.payTo ? `<tr><td style="padding: 8px; font-weight: bold;">Pay To:</td><td style="padding: 8px;">${newItem.payTo}</td></tr>` : ''}
+          <tr><td style="padding: 8px; font-weight: bold;">Category:</td><td style="padding: 8px;">${newItem.category}</td></tr>
+          <tr style="background: #f8fafc;"><td style="padding: 8px; font-weight: bold;">Sub Category:</td><td style="padding: 8px;">${newItem.subCategory || ''}</td></tr>
+          <tr><td style="padding: 8px; font-weight: bold;">Associated Puja:</td><td style="padding: 8px;">${newItem.puja || 'General'}</td></tr>
+          ${newItem.payTo ? `<tr style="background: #f8fafc;"><td style="padding: 8px; font-weight: bold;">Pay To:</td><td style="padding: 8px;">${newItem.payTo}</td></tr>` : ''}
           <tr><td style="padding: 8px; font-weight: bold;">Description:</td><td style="padding: 8px;">${newItem.description}</td></tr>
-          <tr><td style="padding: 8px; font-weight: bold;">Amount:</td><td style="padding: 8px; color: #b45309; font-weight: bold;">$${newItem.amount.toFixed(2)} USD</td></tr>
-          <tr style="background: #f8fafc;"><td style="padding: 8px; font-weight: bold;">Status Type:</td><td style="padding: 8px;">${newItem.status}</td></tr>
-          <tr><td style="padding: 8px; font-weight: bold;">Purchaser:</td><td style="padding: 8px;">${newItem.purchaser}</td></tr>
+          <tr style="background: #f8fafc;"><td style="padding: 8px; font-weight: bold;">Amount:</td><td style="padding: 8px; color: #b45309; font-weight: bold;">$${newItem.amount.toFixed(2)} USD</td></tr>
+          <tr><td style="padding: 8px; font-weight: bold;">Status Type:</td><td style="padding: 8px;">${newItem.status}</td></tr>
+          <tr style="background: #f8fafc;"><td style="padding: 8px; font-weight: bold;">Purchaser:</td><td style="padding: 8px;">${newItem.purchaser}</td></tr>
           ${newItem.filename ? `
-          <tr style="background: #f8fafc;">
+          <tr>
             <td style="padding: 8px; font-weight: bold;">Supporting Document(s):</td>
             <td style="padding: 8px;">
               ${newItem.filename.split(',').map((url, uidx) => {
@@ -558,12 +567,13 @@ export class GoogleSheetsSimulator {
           <p>A member of your team, <strong>${newItem.requester}</strong> (${newItem.reqEmail}), has submitted a ${reqTypeLower} request for your review and budget awareness.</p>
           <table style="width: 100%; border-collapse: collapse; margin: 15px 0;">
             <tr style="background: #f8fafc;"><td style="padding: 8px; font-weight: bold; width: 35%;">Item ID:</td><td style="padding: 8px; font-family: monospace;">#${newItem.id}</td></tr>
-            <tr><td style="padding: 8px; font-weight: bold;">Category:</td><td style="padding: 8px;">${newItem.category}${newItem.subCategory ? ` / ${newItem.subCategory}` : ''}</td></tr>
-            <tr style="background: #f8fafc;"><td style="padding: 8px; font-weight: bold;">Associated Puja:</td><td style="padding: 8px;">${newItem.puja || 'General'}</td></tr>
-            ${newItem.payTo ? `<tr><td style="padding: 8px; font-weight: bold;">Pay To:</td><td style="padding: 8px;">${newItem.payTo}</td></tr>` : ''}
+            <tr><td style="padding: 8px; font-weight: bold;">Category:</td><td style="padding: 8px;">${newItem.category}</td></tr>
+            <tr style="background: #f8fafc;"><td style="padding: 8px; font-weight: bold;">Sub Category:</td><td style="padding: 8px;">${newItem.subCategory || ''}</td></tr>
+            <tr><td style="padding: 8px; font-weight: bold;">Associated Puja:</td><td style="padding: 8px;">${newItem.puja || 'General'}</td></tr>
+            ${newItem.payTo ? `<tr style="background: #f8fafc;"><td style="padding: 8px; font-weight: bold;">Pay To:</td><td style="padding: 8px;">${newItem.payTo}</td></tr>` : ''}
             <tr><td style="padding: 8px; font-weight: bold;">Description:</td><td style="padding: 8px;">${newItem.description}</td></tr>
-            <tr><td style="padding: 8px; font-weight: bold;">Amount:</td><td style="padding: 8px; color: #b45309; font-weight: bold;">$${newItem.amount.toFixed(2)} USD</td></tr>
-            <tr style="background: #f8fafc;"><td style="padding: 8px; font-weight: bold;">Purchaser:</td><td style="padding: 8px;">${newItem.purchaser}</td></tr>
+            <tr style="background: #f8fafc;"><td style="padding: 8px; font-weight: bold;">Amount:</td><td style="padding: 8px; color: #b45309; font-weight: bold;">$${newItem.amount.toFixed(2)} USD</td></tr>
+            <tr><td style="padding: 8px; font-weight: bold;">Purchaser:</td><td style="padding: 8px;">${newItem.purchaser}</td></tr>
           </table>
           <p>No immediate email action is required from you. The Puja President and Secretary will evaluate this request shortly.</p>
         </div>
@@ -581,13 +591,14 @@ export class GoogleSheetsSimulator {
         <table style="width: 100%; border-collapse: collapse; margin: 15px 0;">
           <tr style="background: #f8fafc;"><td style="padding: 8px; font-weight: bold; width: 35%;">Item ID:</td><td style="padding: 8px; font-family: monospace;">#${newItem.id}</td></tr>
           <tr><td style="padding: 8px; font-weight: bold;">Requester:</td><td style="padding: 8px;">${newItem.requester} (${newItem.reqEmail})${newItem.reqPhone ? ` / ${newItem.reqPhone}` : ''}</td></tr>
-          <tr style="background: #f8fafc;"><td style="padding: 8px; font-weight: bold;">Category:</td><td style="padding: 8px;">${newItem.category}${newItem.subCategory ? ` / ${newItem.subCategory}` : ''}</td></tr>
-          <tr><td style="padding: 8px; font-weight: bold;">Associated Puja:</td><td style="padding: 8px;">${newItem.puja || 'General'}</td></tr>
-          ${newItem.payTo ? `<tr style="background: #f8fafc;"><td style="padding: 8px; font-weight: bold;">Pay To:</td><td style="padding: 8px;">${newItem.payTo}</td></tr>` : ''}
+          <tr style="background: #f8fafc;"><td style="padding: 8px; font-weight: bold;">Category:</td><td style="padding: 8px;">${newItem.category}</td></tr>
+          <tr><td style="padding: 8px; font-weight: bold;">Sub Category:</td><td style="padding: 8px;">${newItem.subCategory || ''}</td></tr>
+          <tr style="background: #f8fafc;"><td style="padding: 8px; font-weight: bold;">Associated Puja:</td><td style="padding: 8px;">${newItem.puja || 'General'}</td></tr>
+          ${newItem.payTo ? `<tr><td style="padding: 8px; font-weight: bold;">Pay To:</td><td style="padding: 8px;">${newItem.payTo}</td></tr>` : ''}
           <tr style="background: #f8fafc;"><td style="padding: 8px; font-weight: bold;">Description:</td><td style="padding: 8px;">${newItem.description}</td></tr>
-          <tr style="background: #f8fafc;"><td style="padding: 8px; font-weight: bold;">Amount:</td><td style="padding: 8px; color: #b45309; font-weight: bold;">$${newItem.amount.toFixed(2)} USD</td></tr>
-          <tr><td style="padding: 8px; font-weight: bold;">Purchaser:</td><td style="padding: 8px;">${newItem.purchaser}</td></tr>
-          <tr style="background: #f8fafc;"><td style="padding: 8px; font-weight: bold;">Status:</td><td style="padding: 8px;">${newItem.status}</td></tr>
+          <tr><td style="padding: 8px; font-weight: bold;">Amount:</td><td style="padding: 8px; color: #b45309; font-weight: bold;">$${newItem.amount.toFixed(2)} USD</td></tr>
+          <tr style="background: #f8fafc;"><td style="padding: 8px; font-weight: bold;">Purchaser:</td><td style="padding: 8px;">${newItem.purchaser}</td></tr>
+          <tr><td style="padding: 8px; font-weight: bold;">Status:</td><td style="padding: 8px;">${newItem.status}</td></tr>
         </table>
         <p>This has been recorded in the central ledger sheet. This is a read-only tracking alert.</p>
       </div>
@@ -615,7 +626,8 @@ export class GoogleSheetsSimulator {
         <div style="background: #fffbeb; border-left: 4px solid #f59e0b; padding: 12px; margin: 15px 0;">
           <strong>Requester:</strong> ${newItem.requester} (${newItem.reqEmail}${newItem.reqPhone ? `, Phone: ${newItem.reqPhone}` : ''})<br/>
           <strong>Associated Puja:</strong> ${newItem.puja || 'General'}<br/>
-          <strong>Category:</strong> ${newItem.category}${newItem.subCategory ? ` (${newItem.subCategory})` : ''}<br/>
+          <strong>Category:</strong> ${newItem.category}<br/>
+          <strong>Sub Category:</strong> ${newItem.subCategory || ''}<br/>
           ${newItem.payTo ? `<strong>Pay To:</strong> ${newItem.payTo}<br/>` : ''}
           <strong>Amount:</strong> <span style="font-size: 18px; color: #b45309; font-weight: bold;">$${newItem.amount.toFixed(2)} USD</span><br/>
           <strong>Description:</strong> ${newItem.description}<br/>
@@ -673,6 +685,7 @@ export class GoogleSheetsSimulator {
           <p>Your ${reqTypeLower} request with ID <strong>#${item.id}</strong> has been <strong>${statusText.toLowerCase()}</strong> by the Puja committee executive board.</p>
           <div style="border-left: 4px solid ${color}; padding: 12px; margin: 15px 0; background-color: #f8fafc;">
             <strong>Category:</strong> ${item.category}<br/>
+            <strong>Sub Category:</strong> ${item.subCategory || ''}<br/>
             <strong>Amount:</strong> $${item.amount.toFixed(2)} USD<br/>
             <strong>Description:</strong> ${item.description}<br/>
             <strong>Decision:</strong> <span style="font-weight: bold; color: ${color};">${statusText}</span>
@@ -715,7 +728,8 @@ export class GoogleSheetsSimulator {
             <div style="background: #f8fafc; border-left: 4px solid #10b981; padding: 12px; margin: 15px 0;">
               <strong>Item ID:</strong> #${item.id}<br/>
               <strong>Requester:</strong> ${item.requester} (${item.reqEmail}${item.reqPhone ? `, Phone: ${item.reqPhone}` : ''})<br/>
-              <strong>Category:</strong> ${item.category}${item.subCategory ? ` (${item.subCategory})` : ''}<br/>
+              <strong>Category:</strong> ${item.category}<br/>
+              <strong>Sub Category:</strong> ${item.subCategory || ''}<br/>
               <strong>Amount:</strong> <span style="font-size: 16px; color: #10b981; font-weight: bold;">$${item.amount.toFixed(2)} USD</span><br/>
               <strong>Description:</strong> ${item.description}<br/>
               ${item.payTo ? `<strong>Pay To:</strong> ${item.payTo}<br/>` : ''}
